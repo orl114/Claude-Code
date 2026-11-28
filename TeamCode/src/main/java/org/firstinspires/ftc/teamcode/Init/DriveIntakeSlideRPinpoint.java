@@ -70,10 +70,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Tope de potencia del apuntado. Con 0.75 la torreta solo podía girar a ~280 °/s, menos de lo
     // que gira el chasis en un giro brusco, así que el tag se salía de la cámara sí o sí.
     private static final double MAX_TURRET_POWER = 1.0;
-    // Cuánto puede cambiar la potencia de la torreta por segundo (de 0 a tope en ~0.25 s).
-    // Suaviza el arranque de cada corrección. Si se baja mucho, el control se siente blandito
-    // y puede llegar a oscilar, porque la rampa le mete retraso al lazo.
-    private static final double TURRET_SLEW_PER_SEC = 4.0;
+    // Cuánto puede cambiar la corrección de la torreta por segundo. Con 4.0 tardaba ~150 ms en
+    // subir a 0.6 y la torreta reaccionaba tarde al trasladarse el robot. Con 15 llega en ~40 ms.
+    // Ajustable en vivo ("Rampa torreta"): si vuelve lo brusco, bájala; para probar sin rampa,
+    // súbela mucho. Muy baja mete retraso al lazo y puede hacerlo oscilar.
+    private double turretSlewPerSec = 15.0;
     private double lastTurretPower = 0.0;
     private final ElapsedTime turretSlewTimer = new ElapsedTime();
     // Potencia mínima para vencer la fricción (engranes cónicos + reducción 5:1). Ajustable en vivo:
@@ -140,10 +141,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // a frenar. Antes pedía 27 °/s por grado y por eso llegaba pegando y se pasaba de largo.
     private double aimKp = 0.024;  // potencia por grado de error de ángulo
     private double aimKd = 0.008;  // frenado por cada grado/segundo que gira la torreta
-    // Acompañar la velocidad del objetivo. ARRANCA EN 0 (apagado): sirve para no quedarse atrás
-    // de un blanco en movimiento, pero la estimación viene de la cámara y mete ruido, así que
-    // hay que subirlo a propósito y poco a poco, no tenerlo activo de base.
-    private double aimRateFf = 0.0;
+    // Anticipar cómo cambia la dirección al gol al trasladarse el robot (con el objetivo respecto
+    // al campo, los giros ya los cubre el IMU; esto es solo lo de desplazarse). Con 0 la torreta
+    // esperaba a que apareciera el error y siempre iba un paso atrás. 0.001 anticipa ~1/3 de ese
+    // movimiento; súbelo en vivo ("Aim rate FF") si sigue quedándose atrás al desplazarte.
+    // La estimación tiene protecciones contra brincos de la cámara (ver abajo).
+    private double aimRateFf = 0.001;
 
     private double aimTargetAngleDeg = 0.0;
     private boolean aimTargetValid = false;
@@ -157,6 +160,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private double turretRateDegPerSec = 0.0;      // filtrada, la que usa el control
     private double rawTurretRateDegPerSec = 0.0;   // sin filtrar, solo para ver el ruido
     private static final double TURRET_RATE_FILTER = 0.20;
+    private static final double MAX_VELOCITY_TERM = 0.40; // tope del término de velocidad (pot.)
+    private double chassisYawRateFiltered = 0.0;
+    private static final double CHASSIS_RATE_FILTER = 0.5;
 
     // Qué tan rápido se mueve el objetivo (el ángulo al que hay que apuntar cambia mientras el
     // robot avanza, aunque el chasis no gire). Sin esto, un control por posición siempre va
@@ -164,10 +170,17 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // acompaña el movimiento y el error que le queda por cerrar es mucho más chico.
     private double aimTargetRateDegPerSec = 0.0;
     private static final double AIM_RATE_FILTER = 0.35; // suaviza el ruido entre frames
-    // Tope a la velocidad estimada: un brinco de la cámara (reflejo, tag que parpadea) daría una
-    // velocidad enorme y eso se traduciría en un golpe de potencia en la dirección equivocada.
-    private static final double MAX_AIM_TARGET_RATE_DEG_PER_SEC = 180.0;
-    private final ElapsedTime aimFrameTimer = new ElapsedTime();
+    // Protecciones de esa estimación (antes un brinco chico dividido entre un dt de 0.02 s se
+    // multiplicaba x50 y llegaba directo a la potencia):
+    // - Se mide sobre una ventana de al menos 50 ms, no entre cada par de frames.
+    // - Un brinco de más de 15° entre frames (reenganche, cambio de tag o de pipeline) no se toma
+    //   como movimiento: se reinicia la estimación.
+    // - Tope de 90 °/s: trasladándose, la dirección al gol rara vez cambia más rápido que eso.
+    private static final double MAX_AIM_TARGET_RATE_DEG_PER_SEC = 90.0;
+    private static final double AIM_RATE_MIN_WINDOW_S = 0.05;
+    private static final double AIM_BEARING_JUMP_DEG = 15.0;
+    private double aimRateRefBearingDeg = 0.0;   // rumbo al inicio de la ventana de medición
+    private final ElapsedTime aimFrameTimer = new ElapsedTime(); // duración de esa ventana
 
     // Abajo de esta velocidad se considera que la torreta está detenida, y ahí sí se aplica la
     // potencia mínima para vencer la fricción. Yendo en movimiento no se aplica, porque taparía
@@ -230,7 +243,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // LB/RB eligen el parámetro; Y sube, A baja (x1.1 / ÷1.1 cada pulsación).
     private static final String[] TUNABLE_NAMES = {
             "kP", "kI", "kV", "Boost ráfaga", "Aim kP", "Aim kD", "Aim pot. mín",
-            "Gyro FF", "Aim rate FF"};
+            "Gyro FF", "Aim rate FF", "Rampa torreta"};
     // Estos dos se ajustan sumando, no multiplicando, para poder llegar a 0 y pasar a negativo.
     private static final int TUNABLE_GYRO_FF = 7;
     private static final int TUNABLE_AIM_RATE_FF = 8;
@@ -359,7 +372,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             lastYawRawDeg = yaw;
 
             AngularVelocity angularVelocity = imu.getRobotAngularVelocity(AngleUnit.DEGREES);
-            double chassisYawRate = angularVelocity.zRotationRate;
+            // Filtro ligero: un golpe al chasis da un pico de giro de un solo instante que, como la
+            // compensación sale sin rampa, llegaba directo al motor como un jalón. Este filtro
+            // quita esos picos sin retrasar de forma notable la compensación de un giro real.
+            chassisYawRateFiltered +=
+                    CHASSIS_RATE_FILTER * (angularVelocity.zRotationRate - chassisYawRateFiltered);
+            double chassisYawRate = chassisYawRateFiltered;
 
             // dpad arriba (gamepad 2): invierte el signo de la compensación del giro. Se ajusta
             // el rumbo guardado para que el objetivo no brinque en el momento del cambio.
@@ -470,18 +488,26 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         double newBearing = angleAtCapture + tx - turretYawSign * yawAtCapture;
 
                         // Qué tan rápido se mueve el objetivo respecto al campo (al trasladarse el
-                        // robot). Solo entre dos frames con tag, y no a través de un hueco largo.
-                        double dtFrame = aimFrameTimer.seconds();
-                        if (bearingFromTag && dtFrame > 0.001 && dtFrame < 0.5) {
-                            double rawRate = (newBearing - aimFieldBearingDeg) / dtFrame;
+                        // robot), medido sobre una ventana de al menos 50 ms.
+                        double window = aimFrameTimer.seconds();
+                        boolean jumped = !bearingFromTag
+                                || Math.abs(newBearing - aimFieldBearingDeg) > AIM_BEARING_JUMP_DEG
+                                || window > 0.5;
+                        if (jumped) {
+                            // Reenganche o brinco: no es movimiento real, se reinicia la medición.
+                            aimTargetRateDegPerSec = 0.0;
+                            aimRateRefBearingDeg = newBearing;
+                            aimFrameTimer.reset();
+                        } else if (window >= AIM_RATE_MIN_WINDOW_S) {
+                            double rawRate = (newBearing - aimRateRefBearingDeg) / window;
                             aimTargetRateDegPerSec +=
                                     AIM_RATE_FILTER * (rawRate - aimTargetRateDegPerSec);
                             aimTargetRateDegPerSec = clamp(
                                     aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
-                        } else {
-                            aimTargetRateDegPerSec = 0.0;
+                            aimRateRefBearingDeg = newBearing;
+                            aimFrameTimer.reset();
                         }
-                        aimFrameTimer.reset();
+                        // (si la ventana aún no llega a 50 ms, se espera al siguiente frame)
 
                         aimFieldBearingDeg = newBearing;
                         bearingFromTag = true;
@@ -546,7 +572,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // para que no dé el jalón seco de un proporcional. La compensación del giro del
             // chasis NO pasa por la rampa: tiene que salir al instante o la torreta llega tarde
             // a cada giro ("primero se mueve y luego corrige").
-            double slewStep = TURRET_SLEW_PER_SEC * turretSlewTimer.seconds();
+            double slewStep = turretSlewPerSec * turretSlewTimer.seconds();
             turretSlewTimer.reset();
             double powerDelta = desiredTurretPower - lastTurretPower;
             if (Math.abs(powerDelta) > slewStep) {
@@ -620,6 +646,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 6: minTurretPower *= 1.1; break;
                     case TUNABLE_GYRO_FF: gyroFfGain += GYRO_FF_STEP; break;
                     case TUNABLE_AIM_RATE_FF: aimRateFf += AIM_RATE_FF_STEP; break;
+                    case 9: turretSlewPerSec *= 1.1; break;
                 }
             } else if (curTuneDown && !lastTuneDown) {
                 switch (tunableIndex) {
@@ -632,6 +659,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 6: minTurretPower /= 1.1; break;
                     case TUNABLE_GYRO_FF: gyroFfGain -= GYRO_FF_STEP; break;
                     case TUNABLE_AIM_RATE_FF: aimRateFf -= AIM_RATE_FF_STEP; break;
+                    case 9: turretSlewPerSec /= 1.1; break;
                 }
             }
             lastTuneUp = curTuneUp;
@@ -836,8 +864,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         // chasis (dato del IMU, limpio). Con el chasis quieto es el mismo frenado de antes; con el
         // chasis girando, la torreta no es frenada por compensarlo, solo por desviarse de eso.
         // El término de velocidad del objetivo (aimRateFf) va aparte y arranca en 0.
+        // Tope al término de velocidad: si alguien empuja la torreta o el robot recibe un golpe,
+        // la velocidad medida brinca y ese brinco, multiplicado por Aim kD, metía un golpe de
+        // potencia completo. Con el tope sigue frenando, pero no puede dar un jalón violento.
+        double velocityTerm = clamp((counterRate - turretRateDegPerSec) * aimKd, MAX_VELOCITY_TERM);
         double power = proportional
-                + (counterRate - turretRateDegPerSec) * aimKd
+                + velocityTerm
                 + (aimTargetRateDegPerSec * aimRateFf);
         power = clamp(power, MAX_TURRET_POWER);
 
@@ -880,6 +912,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             case 6: return minTurretPower;
             case TUNABLE_GYRO_FF: return gyroFfGain;
             case TUNABLE_AIM_RATE_FF: return aimRateFf;
+            case 9: return turretSlewPerSec;
             default: return 0.0;
         }
     }
