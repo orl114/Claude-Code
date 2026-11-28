@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Init;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -161,6 +162,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private double rawTurretRateDegPerSec = 0.0;   // sin filtrar, solo para ver el ruido
     private static final double TURRET_RATE_FILTER = 0.20;
     private static final double MAX_VELOCITY_TERM = 0.40; // tope del término de velocidad (pot.)
+    private static final double LIMIT_APPROACH_GAIN = 0.03; // pot. máx. hacia afuera por grado al límite
     private double chassisYawRateFiltered = 0.0;
     private static final double CHASSIS_RATE_FILTER = 0.5;
 
@@ -178,6 +180,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // - Tope de 90 °/s: trasladándose, la dirección al gol rara vez cambia más rápido que eso.
     private static final double MAX_AIM_TARGET_RATE_DEG_PER_SEC = 90.0;
     private static final double AIM_RATE_MIN_WINDOW_S = 0.05;
+
+    // Números de AprilTag del gol. VACÍO = acepta cualquiera (y escoge el más cercano a donde ya
+    // se sabe que está el gol). Si la telemetría "Tags que ve" muestra cuál es el del gol, ponlo
+    // aquí, por ejemplo {24}, para ignorar por completo los de las paredes.
+    private static final int[] GOAL_TAG_IDS = {};
+    private String lastSeenTagIds = "";
+
+    // Brinco de rumbo que necesita confirmación antes de aceptarse.
+    private static final double BEARING_CONFIRM_DEG = 20.0;
+    private static final int BEARING_CONFIRM_FRAMES = 3;
+    private double pendingJumpBearingDeg = 0.0;
+    private int pendingJumpCount = 0;
     private static final double AIM_BEARING_JUMP_DEG = 15.0;
     private double aimRateRefBearingDeg = 0.0;   // rumbo al inicio de la ventana de medición
     private final ElapsedTime aimFrameTimer = new ElapsedTime(); // duración de esa ventana
@@ -485,32 +499,91 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         int idx = historyIndexAtMsAgo(lastLLStaleness);
                         double angleAtCapture = idx >= 0 ? angleHistoryDeg[idx] : turretAngleDeg;
                         double yawAtCapture = idx >= 0 ? yawHistoryDeg[idx] : yawUnwrappedDeg;
-                        double newBearing = angleAtCapture + tx - turretYawSign * yawAtCapture;
 
-                        // Qué tan rápido se mueve el objetivo respecto al campo (al trasladarse el
-                        // robot), medido sobre una ventana de al menos 50 ms.
-                        double window = aimFrameTimer.seconds();
-                        boolean jumped = !bearingFromTag
-                                || Math.abs(newBearing - aimFieldBearingDeg) > AIM_BEARING_JUMP_DEG
-                                || window > 0.5;
-                        if (jumped) {
-                            // Reenganche o brinco: no es movimiento real, se reinicia la medición.
-                            aimTargetRateDegPerSec = 0.0;
-                            aimRateRefBearingDeg = newBearing;
-                            aimFrameTimer.reset();
-                        } else if (window >= AIM_RATE_MIN_WINDOW_S) {
-                            double rawRate = (newBearing - aimRateRefBearingDeg) / window;
-                            aimTargetRateDegPerSec +=
-                                    AIM_RATE_FILTER * (rawRate - aimTargetRateDegPerSec);
-                            aimTargetRateDegPerSec = clamp(
-                                    aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
-                            aimRateRefBearingDeg = newBearing;
-                            aimFrameTimer.reset();
+                        // La cancha tiene más AprilTags que los del gol (en las paredes). Antes se
+                        // usaba el que la cámara reportara como principal, y si veía uno de pared
+                        // el rumbo brincaba hacia allá y la torreta salía disparada al límite.
+                        // Ahora, de los tags visibles, se toma el que queda más cerca de donde ya
+                        // sabemos que está el gol (si GOAL_TAG_IDS tiene números, solo esos).
+                        double candidate = Double.NaN;
+                        double bestDiff = Double.MAX_VALUE;
+                        lastSeenTagIds = "";
+                        List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
+                        if (fiducials != null) {
+                            for (LLResultTypes.FiducialResult fr : fiducials) {
+                                lastSeenTagIds += fr.getFiducialId() + " ";
+                                if (!isGoalTag(fr.getFiducialId())) {
+                                    continue;
+                                }
+                                double b = angleAtCapture + fr.getTargetXDegrees()
+                                        - turretYawSign * yawAtCapture;
+                                double d = Math.abs(AngleUnit.normalizeDegrees(b - aimFieldBearingDeg));
+                                if (d < bestDiff) {
+                                    bestDiff = d;
+                                    candidate = b;
+                                }
+                            }
                         }
-                        // (si la ventana aún no llega a 50 ms, se espera al siguiente frame)
+                        if (Double.isNaN(candidate) && GOAL_TAG_IDS.length == 0) {
+                            candidate = angleAtCapture + tx - turretYawSign * yawAtCapture;
+                        }
+                        // Si solo se ven tags que no son del gol, este frame no sirve.
+                        boolean useFrame = !Double.isNaN(candidate);
+                        if (!useFrame) {
+                            candidate = aimFieldBearingDeg;
+                        }
 
-                        aimFieldBearingDeg = newBearing;
-                        bearingFromTag = true;
+                        // Se toma el equivalente más cercano al rumbo actual (un rumbo y el mismo
+                        // ±360° apuntan igual; sin esto parecería un brinco de 360°).
+                        double bearingDiff = AngleUnit.normalizeDegrees(candidate - aimFieldBearingDeg);
+                        double newBearing = aimFieldBearingDeg + bearingDiff;
+
+                        // Un brinco grande de un solo frame (reflejo, detección falsa) no se acepta
+                        // de inmediato: se necesitan BEARING_CONFIRM_FRAMES frames seguidos que lo
+                        // confirmen. Una corrección real entra en ~0.1 s; un frame malo, nunca.
+                        boolean acceptFrame = true;
+                        if (Math.abs(bearingDiff) > BEARING_CONFIRM_DEG) {
+                            if (pendingJumpCount > 0 && Math.abs(
+                                    AngleUnit.normalizeDegrees(newBearing - pendingJumpBearingDeg)) < 5.0) {
+                                pendingJumpCount++;
+                            } else {
+                                pendingJumpBearingDeg = newBearing;
+                                pendingJumpCount = 1;
+                            }
+                            acceptFrame = pendingJumpCount >= BEARING_CONFIRM_FRAMES;
+                        }
+                        if (useFrame && acceptFrame) {
+                            pendingJumpCount = 0;
+                        } else {
+                            useFrame = false; // se ignora este frame: no toca rumbo ni velocidad
+                        }
+
+                        if (useFrame) {
+                            // Qué tan rápido se mueve el objetivo respecto al campo (al trasladarse el
+                            // robot), medido sobre una ventana de al menos 50 ms.
+                            double window = aimFrameTimer.seconds();
+                            boolean jumped = !bearingFromTag
+                                    || Math.abs(newBearing - aimFieldBearingDeg) > AIM_BEARING_JUMP_DEG
+                                    || window > 0.5;
+                            if (jumped) {
+                                // Reenganche o brinco: no es movimiento real, se reinicia la medición.
+                                aimTargetRateDegPerSec = 0.0;
+                                aimRateRefBearingDeg = newBearing;
+                                aimFrameTimer.reset();
+                            } else if (window >= AIM_RATE_MIN_WINDOW_S) {
+                                double rawRate = (newBearing - aimRateRefBearingDeg) / window;
+                                aimTargetRateDegPerSec +=
+                                        AIM_RATE_FILTER * (rawRate - aimTargetRateDegPerSec);
+                                aimTargetRateDegPerSec = clamp(
+                                        aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
+                                aimRateRefBearingDeg = newBearing;
+                                aimFrameTimer.reset();
+                            }
+                            // (si la ventana aún no llega a 50 ms, se espera al siguiente frame)
+
+                            aimFieldBearingDeg = newBearing;
+                            bearingFromTag = true;
+                        }
                     }
                 } else {
                     // Sin tag más allá de la memoria corta: rota al siguiente pipeline
@@ -581,6 +654,21 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             lastTurretPower = desiredTurretPower;
 
             double turretPower = clamp(desiredTurretPower + turretFeedForward, MAX_TURRET_POWER);
+
+            // Muro suave: cerca del límite del apuntado, la potencia HACIA AFUERA se va reduciendo
+            // (a 20° del límite, máximo 0.6; a 10°, 0.3; en el límite, 0). Antes solo se cortaba
+            // al llegar a 165°: con potencia 1.0 la torreta llegaba rápido, se seguía de largo,
+            // pasaba de 175°, entraba el desenredado de golpe y podía repetirse en ciclo.
+            if (aimActive) {
+                double roomDeg = AUTO_AIM_LIMIT_DEG - Math.abs(turretAngleDeg);
+                boolean outward = Math.signum(turretPower) == Math.signum(turretAngleDeg);
+                if (outward) {
+                    double maxOut = Math.max(0.0, roomDeg) * LIMIT_APPROACH_GAIN;
+                    if (Math.abs(turretPower) > maxOut) {
+                        turretPower = Math.signum(turretPower) * maxOut;
+                    }
+                }
+            }
 
             // Límite suave del apuntado, sobre la potencia total.
             if (aimActive && ((turretAngleDeg >= AUTO_AIM_LIMIT_DEG && turretPower > 0)
@@ -826,6 +914,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 // mano (stick derecho del gamepad 2). Este número debe QUEDARSE QUIETO.
                 telemetry.addData("Chequeo ángulo+tx (debe ser fijo)", "%.1f°",
                         turretAngleDeg + lastTx);
+                telemetry.addData("Tags que ve (IDs)", lastSeenTagIds.isEmpty() ? "-" : lastSeenTagIds);
                 telemetry.addData("Pipeline Limelight", currentPipeline);
                 telemetry.addData("LL diagnóstico", "null=%b válido=%b ta=%.3f staleness=%.0fms tags=%d",
                         lastLLResultIsNull, lastLLValid, lastLLTa, lastLLStaleness, lastLLFiducialCount);
@@ -881,6 +970,19 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             power = (angleError > 0) ? minTurretPower : -minTurretPower;
         }
         return power;
+    }
+
+    /** true si el tag es del gol (o si GOAL_TAG_IDS está vacío y se aceptan todos). */
+    private static boolean isGoalTag(int id) {
+        if (GOAL_TAG_IDS.length == 0) {
+            return true;
+        }
+        for (int goalId : GOAL_TAG_IDS) {
+            if (goalId == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Posición en el historial más cercana a hace msAgo milisegundos, o -1 si está vacío. */
