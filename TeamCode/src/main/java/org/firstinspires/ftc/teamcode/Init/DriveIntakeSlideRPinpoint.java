@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Init;
 
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -15,6 +16,8 @@ import com.qualcomm.hardware.lynx.LynxModule;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.AngularVelocity;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 
 import java.util.List;
@@ -32,6 +35,49 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Sin odometría, el IMU solo compensa los GIROS: si el robot se traslada, la dirección real
     // al gol cambia y eso lo corrige la cámara en cuanto ve el tag.
     private static final double START_GOAL_TURRET_ANGLE_DEG = 0.0;
+
+    // ===== Odometría (goBILDA Pinpoint) =====
+    // Si en la configuración del robot hay un "goBILDA Pinpoint" llamado "pinpoint", la torreta
+    // apunta por geometría: sabe dónde está el robot y dónde está el gol, y calcula el ángulo en
+    // cada vuelta del loop, también al desplazarse. Si no lo encuentra, funciona como antes
+    // (IMU + Limelight). La Limelight, cuando ve el tag, corrige el error acumulado.
+    //
+    // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, viendo la Hive):
+    // X = hacia el frente del robot al arrancar, Y = hacia su izquierda, en pulgadas.
+    private static final double GOAL_X_IN = 55.0;   // estimado del diagrama: MEDIR con flexómetro
+    private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo enfrente al arrancar
+    // Dónde está el eje de la torreta respecto al centro de seguimiento del Pinpoint (pulgadas).
+    private static final double TURRET_OFFSET_X_IN = 0.0;  // + hacia el frente
+    private static final double TURRET_OFFSET_Y_IN = 0.0;  // + hacia la izquierda
+    // Medidas de los pods (milímetros), según goBILDA:
+    // X_POD = qué tan a la IZQUIERDA (+) o derecha (-) del centro está el pod que mide adelante/atrás.
+    // Y_POD = qué tan ADELANTE (+) o atrás (-) del centro está el pod que mide los lados.
+    private static final double X_POD_OFFSET_MM = 0.0;
+    private static final double Y_POD_OFFSET_MM = 0.0;
+    // Si los pods son swingarm en vez de 4-bar, cambia esto a goBILDA_SWINGARM_POD.
+    private static final GoBildaPinpointDriver.GoBildaOdometryPods POD_TYPE =
+            GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
+    // Si al empujar el robot hacia adelante X baja, invierte X; si al empujarlo a la izquierda Y
+    // baja, invierte Y.
+    private static final GoBildaPinpointDriver.EncoderDirection X_POD_DIRECTION =
+            GoBildaPinpointDriver.EncoderDirection.FORWARD;
+    private static final GoBildaPinpointDriver.EncoderDirection Y_POD_DIRECTION =
+            GoBildaPinpointDriver.EncoderDirection.FORWARD;
+
+    private GoBildaPinpointDriver pinpoint; // null si no está configurado
+    private double odomX = 0.0, odomY = 0.0, odomHeadingDeg = 0.0, odomGoalDistIn = 0.0;
+    private double odomTargetDeg = 0.0;        // ángulo de torreta hacia el gol según odometría
+    private double lastOdomTargetDeg = 0.0;
+    private boolean odomTargetInit = false;
+    private final ElapsedTime odomRateTimer = new ElapsedTime();
+    // Corrección que aprende la Limelight: diferencia entre lo que ve la cámara y lo que calcula la
+    // odometría. Absorbe el error de GOAL_X_IN/GOAL_Y_IN y lo que la odometría se va desviando.
+    private double visionOffsetDeg = 0.0;
+    private static final double VISION_OFFSET_GAIN = 0.15;  // qué tanto corrige con cada frame
+    private static final double VISION_OFFSET_MAX_DEG = 35.0;
+    // Si lo que ve la cámara difiere más que esto de lo esperado, se ignora (tag de pared,
+    // detección falsa). Los tags de pared suelen quedar mucho más lejos que esto.
+    private static final double VISION_GATE_DEG = 30.0;
 
     // true: resetea el yaw del IMU en init (el robot debe arrancar mirando al frente del campo).
     // false: conserva el yaw que dejó el autónomo.
@@ -207,6 +253,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final int ANGLE_HISTORY_SIZE = 128;
     private final double[] angleHistoryDeg = new double[ANGLE_HISTORY_SIZE];
     private final double[] yawHistoryDeg = new double[ANGLE_HISTORY_SIZE];
+    private final double[] odomHistoryDeg = new double[ANGLE_HISTORY_SIZE];
     private final double[] angleHistoryMs = new double[ANGLE_HISTORY_SIZE];
     private int angleHistoryCount = 0;
     private int angleHistoryIndex = 0;
@@ -332,6 +379,19 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
         double startHeading = START_HEADING_DEG;
 
+        // Pinpoint: tryGet no truena si no está en la configuración; en ese caso queda null y la
+        // torreta sigue con IMU + Limelight. Se calibra aquí (en init el robot está quieto).
+        pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
+        if (pinpoint != null) {
+            pinpoint.setOffsets(X_POD_OFFSET_MM, Y_POD_OFFSET_MM, DistanceUnit.MM);
+            pinpoint.setEncoderResolution(POD_TYPE);
+            pinpoint.setEncoderDirections(X_POD_DIRECTION, Y_POD_DIRECTION);
+            pinpoint.resetPosAndIMU();
+            // Con odometría la velocidad del objetivo es limpia (no viene de la cámara), así que
+            // se puede anticipar completa: ~1 / velocidad máxima de la torreta.
+            aimRateFf = 0.003;
+        }
+
         limelight.pipelineSwitch(0);
         limelight.start();
 
@@ -339,6 +399,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         telemetry.update();
 
         waitForStart();
+
+        // La posición de arranque es el origen: (0, 0) mirando hacia la Hive. Se fija al dar Start
+        // y no en init, por si el robot se acomodó después de inicializar.
+        if (pinpoint != null) {
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+        }
 
         // El encoder se reseteó en init: si alguien movió la torreta a mano después, esto la regresa al frente.
         turret.setTargetPosition(0);
@@ -407,6 +473,41 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             double counterRate = turretYawSign * chassisYawRate;
             double gyroFeedForward = counterRate * gyroFfGain;
 
+            // Odometría: dónde está el robot y hacia dónde mira, y de ahí el ángulo de torreta que
+            // apunta al gol. Esto cubre giros Y desplazamientos, en cada vuelta del loop.
+            if (pinpoint != null) {
+                pinpoint.update();
+                Pose2D pose = pinpoint.getPosition();
+                odomX = pose.getX(DistanceUnit.INCH);
+                odomY = pose.getY(DistanceUnit.INCH);
+                odomHeadingDeg = pose.getHeading(AngleUnit.DEGREES);
+                double h = Math.toRadians(odomHeadingDeg);
+                // Posición del eje de la torreta en la cancha.
+                double px = odomX + TURRET_OFFSET_X_IN * Math.cos(h) - TURRET_OFFSET_Y_IN * Math.sin(h);
+                double py = odomY + TURRET_OFFSET_X_IN * Math.sin(h) + TURRET_OFFSET_Y_IN * Math.cos(h);
+                double dx = GOAL_X_IN - px;
+                double dy = GOAL_Y_IN - py;
+                odomGoalDistIn = Math.hypot(dx, dy);
+                double goalBearingDeg = Math.toDegrees(Math.atan2(dy, dx)); // antihorario, cancha
+                // Ángulo del gol respecto al frente del robot, pasado a la convención de la
+                // torreta (turretYawSign = +1: ángulo positivo de torreta hacia la derecha).
+                odomTargetDeg = -turretYawSign
+                        * AngleUnit.normalizeDegrees(goalBearingDeg - odomHeadingDeg);
+
+                // Velocidad a la que cambia ese ángulo por DESPLAZARSE (la parte del giro ya la
+                // cubren counterRate y gyroFeedForward). Sale de la odometría, sin ruido de cámara.
+                double dtOdom = odomRateTimer.seconds();
+                odomRateTimer.reset();
+                if (odomTargetInit && dtOdom > 0.001 && dtOdom < 0.2) {
+                    double totalRate = AngleUnit.normalizeDegrees(odomTargetDeg - lastOdomTargetDeg) / dtOdom;
+                    double translationRate = totalRate - counterRate;
+                    aimTargetRateDegPerSec += 0.3 * (translationRate - aimTargetRateDegPerSec);
+                    aimTargetRateDegPerSec = clamp(aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
+                }
+                lastOdomTargetDeg = odomTargetDeg;
+                odomTargetInit = true;
+            }
+
             // Auto-aim siempre activo; mover el stick derecho del gamepad 2 toma control manual mientras se mueve
             boolean manualOverride = Math.abs(gamepad2.right_stick_x) > MANUAL_OVERRIDE_DEADZONE;
 
@@ -429,6 +530,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             angleHistoryMs[angleHistoryIndex] = aimClock.milliseconds();
             angleHistoryDeg[angleHistoryIndex] = turretAngleDeg;
             yawHistoryDeg[angleHistoryIndex] = yawUnwrappedDeg;
+            odomHistoryDeg[angleHistoryIndex] = odomTargetDeg;
             angleHistoryIndex = (angleHistoryIndex + 1) % ANGLE_HISTORY_SIZE;
             if (angleHistoryCount < ANGLE_HISTORY_SIZE) {
                 angleHistoryCount++;
@@ -500,89 +602,129 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         double angleAtCapture = idx >= 0 ? angleHistoryDeg[idx] : turretAngleDeg;
                         double yawAtCapture = idx >= 0 ? yawHistoryDeg[idx] : yawUnwrappedDeg;
 
-                        // La cancha tiene más AprilTags que los del gol (en las paredes). Antes se
-                        // usaba el que la cámara reportara como principal, y si veía uno de pared
-                        // el rumbo brincaba hacia allá y la torreta salía disparada al límite.
-                        // Ahora, de los tags visibles, se toma el que queda más cerca de donde ya
-                        // sabemos que está el gol (si GOAL_TAG_IDS tiene números, solo esos).
-                        double candidate = Double.NaN;
-                        double bestDiff = Double.MAX_VALUE;
-                        lastSeenTagIds = "";
-                        List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
-                        if (fiducials != null) {
-                            for (LLResultTypes.FiducialResult fr : fiducials) {
-                                lastSeenTagIds += fr.getFiducialId() + " ";
-                                if (!isGoalTag(fr.getFiducialId())) {
-                                    continue;
-                                }
-                                double b = angleAtCapture + fr.getTargetXDegrees()
-                                        - turretYawSign * yawAtCapture;
-                                double d = Math.abs(AngleUnit.normalizeDegrees(b - aimFieldBearingDeg));
-                                if (d < bestDiff) {
-                                    bestDiff = d;
-                                    candidate = b;
+                        if (pinpoint != null) {
+                            // Con odometría, la cámara NO fija el rumbo: corrige el error de la odometría.
+                            // Se compara lo que vio la cámara (ángulo de torreta + tx al tomar la foto) contra lo
+                            // que calculaba la odometría en ese mismo instante, y esa diferencia se va aprendiendo
+                            // poco a poco. Absorbe el error de GOAL_X_IN/GOAL_Y_IN y lo que la odometría se desvía.
+                            double odomAtCapture = idx >= 0 ? odomHistoryDeg[idx] : odomTargetDeg;
+                            double expected = odomAtCapture + visionOffsetDeg;
+                            // De los tags visibles, el que cae más cerca de donde la odometría dice que está el gol.
+                            double bestMeasured = Double.NaN;
+                            double bestErr = Double.MAX_VALUE;
+                            lastSeenTagIds = "";
+                            List<LLResultTypes.FiducialResult> fids = result.getFiducialResults();
+                            if (fids != null) {
+                                for (LLResultTypes.FiducialResult fr : fids) {
+                                    lastSeenTagIds += fr.getFiducialId() + " ";
+                                    if (!isGoalTag(fr.getFiducialId())) {
+                                        continue;
+                                    }
+                                    double m = angleAtCapture + fr.getTargetXDegrees();
+                                    double e = Math.abs(AngleUnit.normalizeDegrees(m - expected));
+                                    if (e < bestErr) {
+                                        bestErr = e;
+                                        bestMeasured = m;
+                                    }
                                 }
                             }
-                        }
-                        if (Double.isNaN(candidate) && GOAL_TAG_IDS.length == 0) {
-                            candidate = angleAtCapture + tx - turretYawSign * yawAtCapture;
-                        }
-                        // Si solo se ven tags que no son del gol, este frame no sirve.
-                        boolean useFrame = !Double.isNaN(candidate);
-                        if (!useFrame) {
-                            candidate = aimFieldBearingDeg;
-                        }
-
-                        // Se toma el equivalente más cercano al rumbo actual (un rumbo y el mismo
-                        // ±360° apuntan igual; sin esto parecería un brinco de 360°).
-                        double bearingDiff = AngleUnit.normalizeDegrees(candidate - aimFieldBearingDeg);
-                        double newBearing = aimFieldBearingDeg + bearingDiff;
-
-                        // Un brinco grande de un solo frame (reflejo, detección falsa) no se acepta
-                        // de inmediato: se necesitan BEARING_CONFIRM_FRAMES frames seguidos que lo
-                        // confirmen. Una corrección real entra en ~0.1 s; un frame malo, nunca.
-                        boolean acceptFrame = true;
-                        if (Math.abs(bearingDiff) > BEARING_CONFIRM_DEG) {
-                            if (pendingJumpCount > 0 && Math.abs(
-                                    AngleUnit.normalizeDegrees(newBearing - pendingJumpBearingDeg)) < 5.0) {
-                                pendingJumpCount++;
-                            } else {
-                                pendingJumpBearingDeg = newBearing;
-                                pendingJumpCount = 1;
+                            if (Double.isNaN(bestMeasured) && GOAL_TAG_IDS.length == 0) {
+                                bestMeasured = angleAtCapture + tx;
+                                bestErr = Math.abs(AngleUnit.normalizeDegrees(bestMeasured - expected));
                             }
-                            acceptFrame = pendingJumpCount >= BEARING_CONFIRM_FRAMES;
-                        }
-                        if (useFrame && acceptFrame) {
-                            pendingJumpCount = 0;
+                            // Solo se aprende si la diferencia es razonable: un tag de pared o una detección falsa
+                            // quedaría lejísimos y se ignora.
+                            if (!Double.isNaN(bestMeasured) && bestErr < VISION_GATE_DEG) {
+                                double err = AngleUnit.normalizeDegrees(bestMeasured - odomAtCapture);
+                                visionOffsetDeg += VISION_OFFSET_GAIN * (err - visionOffsetDeg);
+                                visionOffsetDeg = clamp(visionOffsetDeg, VISION_OFFSET_MAX_DEG);
+                                bearingFromTag = true;
+                            }
                         } else {
-                            useFrame = false; // se ignora este frame: no toca rumbo ni velocidad
-                        }
-
-                        if (useFrame) {
-                            // Qué tan rápido se mueve el objetivo respecto al campo (al trasladarse el
-                            // robot), medido sobre una ventana de al menos 50 ms.
-                            double window = aimFrameTimer.seconds();
-                            boolean jumped = !bearingFromTag
-                                    || Math.abs(newBearing - aimFieldBearingDeg) > AIM_BEARING_JUMP_DEG
-                                    || window > 0.5;
-                            if (jumped) {
-                                // Reenganche o brinco: no es movimiento real, se reinicia la medición.
-                                aimTargetRateDegPerSec = 0.0;
-                                aimRateRefBearingDeg = newBearing;
-                                aimFrameTimer.reset();
-                            } else if (window >= AIM_RATE_MIN_WINDOW_S) {
-                                double rawRate = (newBearing - aimRateRefBearingDeg) / window;
-                                aimTargetRateDegPerSec +=
-                                        AIM_RATE_FILTER * (rawRate - aimTargetRateDegPerSec);
-                                aimTargetRateDegPerSec = clamp(
-                                        aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
-                                aimRateRefBearingDeg = newBearing;
-                                aimFrameTimer.reset();
+                            // La cancha tiene más AprilTags que los del gol (en las paredes). Antes se
+                            // usaba el que la cámara reportara como principal, y si veía uno de pared
+                            // el rumbo brincaba hacia allá y la torreta salía disparada al límite.
+                            // Ahora, de los tags visibles, se toma el que queda más cerca de donde ya
+                            // sabemos que está el gol (si GOAL_TAG_IDS tiene números, solo esos).
+                            double candidate = Double.NaN;
+                            double bestDiff = Double.MAX_VALUE;
+                            lastSeenTagIds = "";
+                            List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
+                            if (fiducials != null) {
+                                for (LLResultTypes.FiducialResult fr : fiducials) {
+                                    lastSeenTagIds += fr.getFiducialId() + " ";
+                                    if (!isGoalTag(fr.getFiducialId())) {
+                                        continue;
+                                    }
+                                    double b = angleAtCapture + fr.getTargetXDegrees()
+                                            - turretYawSign * yawAtCapture;
+                                    double d = Math.abs(AngleUnit.normalizeDegrees(b - aimFieldBearingDeg));
+                                    if (d < bestDiff) {
+                                        bestDiff = d;
+                                        candidate = b;
+                                    }
+                                }
                             }
-                            // (si la ventana aún no llega a 50 ms, se espera al siguiente frame)
+                            if (Double.isNaN(candidate) && GOAL_TAG_IDS.length == 0) {
+                                candidate = angleAtCapture + tx - turretYawSign * yawAtCapture;
+                            }
+                            // Si solo se ven tags que no son del gol, este frame no sirve.
+                            boolean useFrame = !Double.isNaN(candidate);
+                            if (!useFrame) {
+                                candidate = aimFieldBearingDeg;
+                            }
 
-                            aimFieldBearingDeg = newBearing;
-                            bearingFromTag = true;
+                            // Se toma el equivalente más cercano al rumbo actual (un rumbo y el mismo
+                            // ±360° apuntan igual; sin esto parecería un brinco de 360°).
+                            double bearingDiff = AngleUnit.normalizeDegrees(candidate - aimFieldBearingDeg);
+                            double newBearing = aimFieldBearingDeg + bearingDiff;
+
+                            // Un brinco grande de un solo frame (reflejo, detección falsa) no se acepta
+                            // de inmediato: se necesitan BEARING_CONFIRM_FRAMES frames seguidos que lo
+                            // confirmen. Una corrección real entra en ~0.1 s; un frame malo, nunca.
+                            boolean acceptFrame = true;
+                            if (Math.abs(bearingDiff) > BEARING_CONFIRM_DEG) {
+                                if (pendingJumpCount > 0 && Math.abs(
+                                        AngleUnit.normalizeDegrees(newBearing - pendingJumpBearingDeg)) < 5.0) {
+                                    pendingJumpCount++;
+                                } else {
+                                    pendingJumpBearingDeg = newBearing;
+                                    pendingJumpCount = 1;
+                                }
+                                acceptFrame = pendingJumpCount >= BEARING_CONFIRM_FRAMES;
+                            }
+                            if (useFrame && acceptFrame) {
+                                pendingJumpCount = 0;
+                            } else {
+                                useFrame = false; // se ignora este frame: no toca rumbo ni velocidad
+                            }
+
+                            if (useFrame) {
+                                // Qué tan rápido se mueve el objetivo respecto al campo (al trasladarse el
+                                // robot), medido sobre una ventana de al menos 50 ms.
+                                double window = aimFrameTimer.seconds();
+                                boolean jumped = !bearingFromTag
+                                        || Math.abs(newBearing - aimFieldBearingDeg) > AIM_BEARING_JUMP_DEG
+                                        || window > 0.5;
+                                if (jumped) {
+                                    // Reenganche o brinco: no es movimiento real, se reinicia la medición.
+                                    aimTargetRateDegPerSec = 0.0;
+                                    aimRateRefBearingDeg = newBearing;
+                                    aimFrameTimer.reset();
+                                } else if (window >= AIM_RATE_MIN_WINDOW_S) {
+                                    double rawRate = (newBearing - aimRateRefBearingDeg) / window;
+                                    aimTargetRateDegPerSec +=
+                                            AIM_RATE_FILTER * (rawRate - aimTargetRateDegPerSec);
+                                    aimTargetRateDegPerSec = clamp(
+                                            aimTargetRateDegPerSec, MAX_AIM_TARGET_RATE_DEG_PER_SEC);
+                                    aimRateRefBearingDeg = newBearing;
+                                    aimFrameTimer.reset();
+                                }
+                                // (si la ventana aún no llega a 50 ms, se espera al siguiente frame)
+
+                                aimFieldBearingDeg = newBearing;
+                                bearingFromTag = true;
+                            }
                         }
                     }
                 } else {
@@ -593,8 +735,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         limelight.pipelineSwitch(currentPipeline);
                         pipelineTimer.reset();
                     }
-                    if (tagLostTimer.seconds() >= TAG_MEMORY_TIMEOUT) {
-                        aimTargetRateDegPerSec = 0.0; // la estimación de movimiento ya es vieja
+                    if (tagLostTimer.seconds() >= TAG_MEMORY_TIMEOUT && pinpoint == null) {
+                        // Sin odometría, la estimación de movimiento venía de la cámara y ya es
+                        // vieja. Con odometría sigue siendo válida (no depende de la cámara).
+                        aimTargetRateDegPerSec = 0.0;
                     }
                 }
 
@@ -612,7 +756,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     // ángulo de torreta con el yaw de ESTA vuelta. Así, aunque el tag se pierda en
                     // un giro rápido, la torreta sigue apuntando hacia donde estaba el gol y lo
                     // vuelve a encontrar en cuanto regresa a la cámara.
-                    double rawTarget = aimFieldBearingDeg + turretYawSign * yawUnwrappedDeg;
+                    // Con odometría: ángulo calculado por geometría + la corrección de la cámara.
+                    // Sin odometría: rumbo guardado traducido con el yaw del IMU.
+                    double rawTarget = (pinpoint != null)
+                            ? odomTargetDeg + visionOffsetDeg
+                            : aimFieldBearingDeg + turretYawSign * yawUnwrappedDeg;
 
                     // Desenredado de verdad: un mismo rumbo se apunta igual con X que con X±360.
                     // Si el robot giró mucho, el objetivo puede dar 250°, que la torreta no
@@ -883,6 +1031,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 else if (manualOverride) modo = "MANUAL";
                 else if (unwinding) modo = "DESENREDANDO";
                 else if (targetOutOfRange) modo = "GOL DETRÁS - espera en el límite";
+                else if (pinpoint != null) modo = tagLostTimer.seconds() <= TAG_MEMORY_TIMEOUT
+                        ? "ODOMETRÍA + cámara corrigiendo" : "ODOMETRÍA (sin ver tag)";
                 else if (tagLostTimer.seconds() <= TAG_MEMORY_TIMEOUT) modo = "AUTO (Locked)";
                 else if (gamepad2.b) modo = "BUSCANDO (B)";
                 else modo = bearingFromTag
@@ -897,6 +1047,16 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 // Si no cambia al girar el robot, el IMU no está midiendo el giro del chasis.
                 telemetry.addData("IMU yaw / giro", "%.0f° / %.0f °/s", yaw, chassisYawRate);
                 telemetry.addData("Signo compensación (dpad ARRIBA invierte)", "%+.0f", turretYawSign);
+                if (pinpoint != null) {
+                    // Prueba: empuja el robot hacia ADELANTE -> X sube; a la IZQUIERDA -> Y sube;
+                    // giro a la IZQUIERDA -> heading sube.
+                    telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
+                            odomX, odomY, odomHeadingDeg);
+                    telemetry.addData("Al gol: distancia / corrección cámara", "%.0f\" / %+.1f°",
+                            odomGoalDistIn, visionOffsetDeg);
+                } else {
+                    telemetry.addLine("Odometría: NO encontrada (sin 'pinpoint' en la config)");
+                }
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
                 telemetry.addData("Ajuste en vivo (LB/RB elige, Y sube, A baja)",
