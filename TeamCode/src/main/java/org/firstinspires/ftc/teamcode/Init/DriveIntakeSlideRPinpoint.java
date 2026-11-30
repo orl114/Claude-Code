@@ -52,11 +52,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Medidas de los pods (milímetros), según goBILDA:
     // X_POD = qué tan a la IZQUIERDA (+) o derecha (-) del centro está el pod que mide adelante/atrás.
     // Y_POD = qué tan ADELANTE (+) o atrás (-) del centro está el pod que mide los lados.
-    private static final double X_POD_OFFSET_MM = 0.0;
-    private static final double Y_POD_OFFSET_MM = 0.0;
-    // Si los pods son swingarm en vez de 4-bar, cambia esto a goBILDA_SWINGARM_POD.
+    // Medido: el pod de adelante/atrás está a 5.5" (139.7 mm) del centro hacia un lado, y el de
+    // los lados a 5 cm hacia adelante/atrás. Los SIGNOS son una suposición a partir de la foto:
+    // se confirman girando el robot 180° sobre su eje (ver telemetría "Odometría X / Y"):
+    // - si Y se va ~20" -> invierte el signo de X_POD_OFFSET_MM;
+    // - si X se va ~8"  -> invierte el signo de Y_POD_OFFSET_MM.
+    private static final double X_POD_OFFSET_MM = 139.7;
+    private static final double Y_POD_OFFSET_MM = -50.0;
+    // Los pods de la foto parecen swingarm. Si fueran 4-bar, cambia a goBILDA_4_BAR_POD.
+    // Prueba: empuja el robot exactamente 24" (una loseta): X debe marcar ~24. Si marca ~16 o ~36,
+    // el tipo de pod está mal.
     private static final GoBildaPinpointDriver.GoBildaOdometryPods POD_TYPE =
-            GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
+            GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD;
     // Si al empujar el robot hacia adelante X baja, invierte X; si al empujarlo a la izquierda Y
     // baja, invierte Y.
     private static final GoBildaPinpointDriver.EncoderDirection X_POD_DIRECTION =
