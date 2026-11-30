@@ -44,7 +44,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     //
     // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, viendo la Hive):
     // X = hacia el frente del robot al arrancar, Y = hacia su izquierda, en pulgadas.
-    private static final double GOAL_X_IN = 55.0;   // estimado del diagrama: MEDIR con flexómetro
+    private static final double GOAL_X_IN = 73.0;   // medido: del centro del robot a la Hive, por el piso
     private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo enfrente al arrancar
     // Dónde está el eje de la torreta respecto al centro de seguimiento del Pinpoint (pulgadas).
     private static final double TURRET_OFFSET_X_IN = 0.0;  // + hacia el frente
