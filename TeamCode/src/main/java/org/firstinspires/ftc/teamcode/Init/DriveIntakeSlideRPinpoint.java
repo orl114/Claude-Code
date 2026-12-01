@@ -106,13 +106,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final double RPM_TOLERANCE = 25.0;
 
     // Configuración Torreta
-    // MEDIDO a mano con TurretEncoderTest: media vuelta de la torreta (180°) = 330 ticks.
-    // Antes se calculaba suponiendo el motor de 312 RPM (537.7 ticks/vuelta) x 5 de reducción,
-    // o sea 7.47 ticks/°, 4 veces más de lo real: el código creía que la torreta había girado
-    // 44° cuando en realidad iban 180°. Por eso no funcionaban el límite, el desenredado ni la
-    // vuelta por el otro lado, y todo lo que mezclaba grados de la torreta con grados reales
-    // (cámara, IMU, odometría) estaba desfasado 4 veces.
-    private static final double TICKS_PER_DEGREE = 330.0 / 180.0; // ≈ 1.83 ticks por grado
+    // Motor de la torreta: goBILDA 5203 de 1150 RPM (5.2:1) = 145.1 ticks por vuelta de su eje,
+    // con engranes 120T (torreta) / 24T (piñón) = 5:1. Comprobado a mano con TurretEncoderTest
+    // (media vuelta midió 330 ticks; el valor teórico es 362.75, la diferencia es el error de
+    // girarla a mano).
+    // Antes se suponía el motor de 312 RPM (537.7 ticks/vuelta): 7.47 ticks/°, ~4 veces más de lo
+    // real. El código creía que la torreta había girado 44° cuando iban 180°, por eso no
+    // funcionaban el límite, el desenredado ni la vuelta por el otro lado, y todo lo que mezclaba
+    // grados de la torreta con grados reales (cámara, IMU, odometría) estaba desfasado.
+    private static final double TURRET_MOTOR_TICKS_PER_REV = 145.1;
+    private static final double TURRET_GEAR_RATIO = 120.0 / 24.0;
+    private static final double TICKS_PER_DEGREE =
+            TURRET_MOTOR_TICKS_PER_REV * TURRET_GEAR_RATIO / 360.0; // ≈ 2.02 ticks por grado
 
     // Tope mecánico real medido a mano: ~190° de cada lado.
     // Orden obligatorio: AUTO_AIM_LIMIT_DEG < UNWIND_THRESHOLD_DEG < MAX_TURRET_ANGLE_DEG.
