@@ -325,7 +325,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Se arma solo cuando el shooter ya alcanzó su objetivo (así no se activa durante el arranque).
     // Ajustable en vivo con gamepad 2 (ver sección de ajuste de PID/boost más abajo).
     private static final double BURST_ARM_FRACTION = 0.02;    // RPM a menos de esto del objetivo = listo
-    private static final double SHOT_DETECT_FRACTION = 0.03;  // caída que se considera un disparo
+    private static final double SHOT_DETECT_FRACTION = 0.05;  // caída que se considera un disparo
+    // Para armarse (poder detectar un disparo), el shooter debe estar estable cerca del objetivo
+    // base por este tiempo. Así una bajada natural (fricción de los engranes, o el rebote al
+    // terminar un boost) no se toma como disparo.
+    private static final double BURST_ARM_STABLE_S = 0.3;
+    // Al terminar la ráfaga, el boost baja en rampa en este tiempo en vez de caer de golpe.
+    private static final double BOOST_RAMP_DOWN_S = 0.4;
+    private double boostLevel = 0.0; // 0 = sin boost, 1 = boost completo
+    private double shooterRpmFiltered = 0.0;
+    private static final double SHOOTER_RPM_FILTER = 0.4;
+    private final ElapsedTime armTimer = new ElapsedTime();
+    private final ElapsedTime boostTimer = new ElapsedTime();
     private double burstBoostFraction = 0.08;                 // aumento del objetivo durante la ráfaga
     private static final double BURST_HOLD_SECONDS = 0.8;     // sin nuevas caídas por este tiempo = fin de la ráfaga
     private boolean burstArmed = false;
@@ -487,12 +498,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         boolean unwinding = false;
 
         pidTimer.reset();
+        boostTimer.reset();
+        armTimer.reset();
         tagLostTimer.reset();
         pipelineTimer.reset();
         telemetryTimer.reset();
         turretSlewTimer.reset();
         turretStartTimer.reset();
         lastRPM = getRPM();
+        shooterRpmFiltered = lastRPM;
 
         while (opModeIsActive()) {
 
@@ -978,7 +992,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 0: kP *= 1.1; break;
                     case 1: kI *= 1.1; break;
                     case 2: kV *= 1.1; break;
-                    case 3: burstBoostFraction *= 1.1; break;
+                    case 3: burstBoostFraction = Math.min(0.30, burstBoostFraction + 0.01); break;
                     case 4: aimKp *= 1.1; break;
                     case 5: aimKd *= 1.1; break;
                     case 6: minTurretPower *= 1.1; break;
@@ -991,7 +1005,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 0: kP /= 1.1; break;
                     case 1: kI /= 1.1; break;
                     case 2: kV /= 1.1; break;
-                    case 3: burstBoostFraction /= 1.1; break;
+                    case 3: burstBoostFraction = Math.max(0.0, burstBoostFraction - 0.01); break;
                     case 4: aimKp /= 1.1; break;
                     case 5: aimKd /= 1.1; break;
                     case 6: minTurretPower /= 1.1; break;
@@ -1006,30 +1020,60 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 3. PID DEL SHOOTER (con recuperación agresiva para ráfagas)
             // =========================================================
-            double currentRPM = getRPM();
+            // RPM filtradas: la lectura del encoder del shooter trae ruido, y multiplicado por kP
+            // hacía brincar la potencia entre ~0.55 y 1.0 sin disparar (se sentía como arrancar y
+            // frenar). Con el filtro se mueve en un rango mucho más angosto, casi sin retraso.
+            shooterRpmFiltered += SHOOTER_RPM_FILTER * (getRPM() - shooterRpmFiltered);
+            double currentRPM = shooterRpmFiltered;
 
             // Boost del objetivo durante la ráfaga (el cambio manual de objetivo reinicia la detección)
+            // Antes esto se alimentaba solo: una bajada de 3% sin disparar activaba el boost, la
+            // recuperación a fondo se pasaba, al terminar el boost el objetivo caía 8% de golpe y el
+            // PID cortaba la potencia, el shooter bajaba de más y eso contaba como otro disparo.
+            // Resultado: arrancaba y frenaba sin parar.
             if (targetRPM != lastTargetRPM) {
                 lastTargetRPM = targetRPM;
                 burstArmed = false;
                 burstActive = false;
+                boostLevel = 0.0;
+                armTimer.reset();
             }
+            double dtBoost = boostTimer.seconds();
+            boostTimer.reset();
             if (targetRPM <= 0) {
                 burstArmed = false;
                 burstActive = false;
+                boostLevel = 0.0;
             } else {
-                if (!burstArmed && currentRPM >= targetRPM * (1.0 - BURST_ARM_FRACTION)) {
+                boolean nearTarget =
+                        Math.abs(currentRPM - targetRPM) <= targetRPM * BURST_ARM_FRACTION;
+                if (!nearTarget) {
+                    armTimer.reset();
+                }
+                // Se arma solo tras estar estable cerca del objetivo BASE un rato.
+                if (!burstActive && nearTarget && armTimer.seconds() >= BURST_ARM_STABLE_S) {
                     burstArmed = true;
                 }
-                if (burstArmed && currentRPM < targetRPM * (1.0 - SHOT_DETECT_FRACTION)) {
+                // Disparo = caída de más de 5% (estando armado, o durante una ráfaga ya activa).
+                boolean shotDrop = currentRPM < targetRPM * (1.0 - SHOT_DETECT_FRACTION);
+                if (shotDrop && (burstArmed || burstActive)) {
                     burstActive = true;
+                    burstArmed = false;
                     burstTimer.reset();
                 }
                 if (burstActive && burstTimer.seconds() > BURST_HOLD_SECONDS) {
                     burstActive = false;
+                    armTimer.reset(); // para volver a armarse debe estabilizarse otra vez
+                }
+                // El boost entra completo al detectar el disparo y, al terminar la ráfaga, baja en
+                // rampa: así el PID no corta la potencia de golpe.
+                if (burstActive) {
+                    boostLevel = 1.0;
+                } else {
+                    boostLevel = Math.max(0.0, boostLevel - dtBoost / BOOST_RAMP_DOWN_S);
                 }
             }
-            double effTarget = burstActive ? targetRPM * (1.0 + burstBoostFraction) : targetRPM;
+            double effTarget = targetRPM * (1.0 + burstBoostFraction * boostLevel);
 
             double error = effTarget - currentRPM;
             double dt = pidTimer.seconds();
@@ -1045,13 +1089,14 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 integralSum = 0.0;
                 recovering = false;
             } else {
-                // Histéresis de la recuperación agresiva. Solo se usa en ráfagas, cuando el shooter
-                // ya llegó al objetivo (burstArmed): el arranque y los cambios de objetivo van con PID.
-                if (!burstArmed) {
+                // Potencia máxima SOLO para recuperar la caída de un disparo real (ráfaga activa), y
+                // solo hasta el objetivo BASE. El último tramo hacia el objetivo con boost lo hace el
+                // PID. Antes perseguía a fondo el objetivo con boost y se pasaba.
+                if (!burstActive) {
                     recovering = false;
-                } else if (!recovering && currentRPM < effTarget * (1.0 - RECOVERY_ENTER_FRACTION)) {
+                } else if (!recovering && currentRPM < targetRPM * (1.0 - RECOVERY_ENTER_FRACTION)) {
                     recovering = true;
-                } else if (recovering && currentRPM >= effTarget * (1.0 - RECOVERY_EXIT_FRACTION)) {
+                } else if (recovering && currentRPM >= targetRPM * (1.0 - RECOVERY_EXIT_FRACTION)) {
                     recovering = false;
                 }
 
