@@ -29,12 +29,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Si siempre arranca mirando al frente del campo, déjalo en 0.
     private static final double START_HEADING_DEG = 0.0;
 
-    // El robot arranca viendo el gol de frente, así que desde el inicio se sabe dónde está:
-    // con la torreta en este ángulo (0 = al frente) apunta al gol. Con eso y el IMU, la torreta
-    // apunta al gol aunque la cámara todavía no vea el tag o lo pierda.
+    // El robot arranca DÁNDOLE LA ESPALDA al gol (mirando recto en dirección contraria a la Hive
+    // roja), así que desde el inicio se sabe dónde está: justo detrás, con la torreta a 180°.
+    // Con eso y el IMU, la torreta apunta al gol aunque la cámara todavía no vea el tag.
     // Sin odometría, el IMU solo compensa los GIROS: si el robot se traslada, la dirección real
     // al gol cambia y eso lo corrige la cámara en cuanto ve el tag.
-    private static final double START_GOAL_TURRET_ANGLE_DEG = 0.0;
+    private static final double START_GOAL_TURRET_ANGLE_DEG = 180.0;
 
     // ===== Odometría (goBILDA Pinpoint) =====
     // Si en la configuración del robot hay un "goBILDA Pinpoint" llamado "pinpoint", la torreta
@@ -42,10 +42,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // cada vuelta del loop, también al desplazarse. Si no lo encuentra, funciona como antes
     // (IMU + Limelight). La Limelight, cuando ve el tag, corrige el error acumulado.
     //
-    // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, viendo la Hive):
+    // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, de espaldas a la Hive):
     // X = hacia el frente del robot al arrancar, Y = hacia su izquierda, en pulgadas.
-    private static final double GOAL_X_IN = 73.0;   // medido: del centro del robot a la Hive, por el piso
-    private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo enfrente al arrancar
+    // El gol queda DETRÁS, por eso X es negativa.
+    private static final double GOAL_X_IN = -70.0;  // medido: 70" del centro del robot, por el piso
+    private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo detrás al arrancar
     // Dónde está el eje de la torreta respecto al centro de seguimiento del Pinpoint (pulgadas).
     private static final double TURRET_OFFSET_X_IN = 0.0;  // + hacia el frente
     private static final double TURRET_OFFSET_Y_IN = 0.0;  // + hacia la izquierda
@@ -119,13 +120,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final double TICKS_PER_DEGREE =
             TURRET_MOTOR_TICKS_PER_REV * TURRET_GEAR_RATIO / 360.0; // ≈ 2.02 ticks por grado
 
-    // Tope mecánico real medido a mano: ~190° de cada lado.
+    // Los cables aguantan ~340° hacia cada lado, partiendo con la torreta AL FRENTE (que es donde
+    // se pone el cero al dar INIT). El máximo deja 10° de margen.
     // Orden obligatorio: AUTO_AIM_LIMIT_DEG < UNWIND_THRESHOLD_DEG < MAX_TURRET_ANGLE_DEG.
     // El máximo corta la potencia; si el desenredado quedara por encima del máximo, la torreta
-    // nunca llegaría a él y jamás se activaría (eso pasaba con 165 / 175).
-    // Tope mecánico real: ~190°. El máximo deja 10° de margen.
-    private static final double MAX_TURRET_ANGLE_DEG = 180.0;
-    private static final double MIN_TURRET_ANGLE_DEG = -180.0;
+    // nunca llegaría a él y jamás se activaría.
+    private static final double MAX_TURRET_ANGLE_DEG = 330.0;
+    private static final double MIN_TURRET_ANGLE_DEG = -330.0;
     private static final double MAX_TURRET_TICKS = MAX_TURRET_ANGLE_DEG * TICKS_PER_DEGREE;
     private static final double MIN_TURRET_TICKS = MIN_TURRET_ANGLE_DEG * TICKS_PER_DEGREE;
 
@@ -147,11 +148,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     // Límite suave del auto-aim: si el objetivo queda más allá, la torreta se queda en el límite
     // (sin desenredar) y la telemetría pide girar el chasis. Evita el ciclo apuntar -> desenredar -> apuntar.
-    private static final double AUTO_AIM_LIMIT_DEG = 165.0;
+    private static final double AUTO_AIM_LIMIT_DEG = 300.0;
 
     // Desenredado de cables (seguridad): solo se activa si la torreta pasa del límite suave
     // (inercia o tras el control manual). Vuelve hacia el centro hasta quedar cerca de 0°.
-    private static final double UNWIND_THRESHOLD_DEG = 175.0;
+    private static final double UNWIND_THRESHOLD_DEG = 320.0;
     private static final double UNWIND_EXIT_DEG = 10.0;
     private static final double UNWIND_MAX_POWER = 0.40;
     private static final double UNWIND_KP = 0.02;
@@ -787,10 +788,25 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     // más UN equivalente alcanzable. Si cae en el hueco de atrás (entre 165° y
                     // 180°), espera en el límite del lado donde ya está, sin cruzar todo: así no
                     // va y viene de un lado a otro con el objetivo justo atrás.
+                    // Con ±300° de rango, un mismo rumbo puede tener DOS equivalentes alcanzables
+                    // (por ejemplo +180° y −180°). Se escoge el más cercano a donde ya está la
+                    // torreta: así, mientras el gol se mueve, la sigue sin brincos, y solo cuando
+                    // ese equivalente se sale del rango se da la vuelta hacia el otro (eso es el
+                    // desenredado: nunca acumula más de ±300°).
                     double wrapped = AngleUnit.normalizeDegrees(rawTarget);
-                    if (Math.abs(wrapped) <= AUTO_AIM_LIMIT_DEG) {
-                        aimTargetAngleDeg = wrapped;
+                    double best = Double.NaN;
+                    for (int k = -1; k <= 1; k++) {
+                        double cand = wrapped + 360.0 * k;
+                        if (Math.abs(cand) <= AUTO_AIM_LIMIT_DEG
+                                && (Double.isNaN(best)
+                                    || Math.abs(cand - turretAngleDeg) < Math.abs(best - turretAngleDeg))) {
+                            best = cand;
+                        }
+                    }
+                    if (!Double.isNaN(best)) {
+                        aimTargetAngleDeg = best;
                     } else {
+                        // Solo pasa si el rango del auto-aim fuera menor a 180°.
                         aimTargetAngleDeg = turretAngleDeg >= 0 ? AUTO_AIM_LIMIT_DEG : -AUTO_AIM_LIMIT_DEG;
                         targetOutOfRange = true;
                     }
