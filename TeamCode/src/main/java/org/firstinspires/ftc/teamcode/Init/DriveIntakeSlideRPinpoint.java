@@ -106,10 +106,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final double RPM_TOLERANCE = 25.0;
 
     // Configuración Torreta
-    private static final double MOTOR_TICKS_PER_REV = 537.7;
-    // Medido contando dientes: engrane de la torreta 120T, piñón del motor 24T.
-    private static final double GEAR_RATIO = 120.0 / 24.0; // = 5.0
-    private static final double TICKS_PER_DEGREE = (MOTOR_TICKS_PER_REV * GEAR_RATIO) / 360.0;
+    // MEDIDO a mano con TurretEncoderTest: media vuelta de la torreta (180°) = 330 ticks.
+    // Antes se calculaba suponiendo el motor de 312 RPM (537.7 ticks/vuelta) x 5 de reducción,
+    // o sea 7.47 ticks/°, 4 veces más de lo real: el código creía que la torreta había girado
+    // 44° cuando en realidad iban 180°. Por eso no funcionaban el límite, el desenredado ni la
+    // vuelta por el otro lado, y todo lo que mezclaba grados de la torreta con grados reales
+    // (cámara, IMU, odometría) estaba desfasado 4 veces.
+    private static final double TICKS_PER_DEGREE = 330.0 / 180.0; // ≈ 1.83 ticks por grado
 
     // Tope mecánico real medido a mano: ~190° de cada lado.
     // Orden obligatorio: AUTO_AIM_LIMIT_DEG < UNWIND_THRESHOLD_DEG < MAX_TURRET_ANGLE_DEG.
@@ -134,7 +137,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Potencia mínima para vencer la fricción (engranes cónicos + reducción 5:1). Ajustable en vivo:
     // si la torreta pega un jalón seco al empezar a corregir, bájala.
     private double minTurretPower = 0.045;
-    private static final double MANUAL_TURRET_POWER_SCALE = 0.50;
+    private static final double MANUAL_TURRET_POWER_SCALE = 0.30;
     private static final double MANUAL_OVERRIDE_DEADZONE = 0.10;
 
     // Límite suave del auto-aim: si el objetivo queda más allá, la torreta se queda en el límite
@@ -145,9 +148,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // (inercia o tras el control manual). Vuelve hacia el centro hasta quedar cerca de 0°.
     private static final double UNWIND_THRESHOLD_DEG = 175.0;
     private static final double UNWIND_EXIT_DEG = 10.0;
-    private static final double UNWIND_MAX_POWER = 0.60;
+    private static final double UNWIND_MAX_POWER = 0.40;
     private static final double UNWIND_KP = 0.02;
-    private static final double SWEEP_POWER = 0.25;
+    private static final double SWEEP_POWER = 0.12; // despacio, para que la cámara alcance a ver el tag
 
     // Centrado con dpad_down (gamepad 2): control proporcional para no oscilar
     private static final double CENTER_KP = 0.02;
@@ -179,10 +182,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     // Compensación directa del giro del chasis (feedforward): potencia por cada °/s de giro, para
     // que la torreta contrarreste el giro AL MISMO TIEMPO que el chasis gira, sin esperar a que
-    // se acumule error. 0.003 ≈ 1 / (velocidad máxima de la torreta, ~340 °/s con este motor y
-    // la reducción 5:1). Va FUERA de la rampa de potencia: con rampa llegaba tarde.
-    private double gyroFfGain = 0.003;
-    private static final double GYRO_FF_STEP = 0.0005; // paso del ajuste en vivo (suma/resta)
+    // se acumule error. Con la escala medida, la torreta gira ~1500 °/s a potencia completa, así
+    // que hacen falta ~0.0007 por °/s (antes 0.003: compensaba 4 veces de más y se pasaba).
+    // Va FUERA de la rampa de potencia: con rampa llegaba tarde.
+    private double gyroFfGain = 0.0007;
+    private static final double GYRO_FF_STEP = 0.0001; // paso del ajuste en vivo (suma/resta)
 
     // ===== Apuntado en cascada (visión + encoder de la torreta) =====
     // La cámara manda frames lento y con retraso; el encoder se lee en cada vuelta del loop.
@@ -191,16 +195,17 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Así la torreta reacciona al ritmo del loop y se frena con la velocidad real del motor,
     // en vez de ir dando tumbos cada vez que llega un frame.
     // La relación aimKp/aimKd marca a qué velocidad intenta acercarse al objetivo: con estos
-    // valores pide unos 2.5 °/s por cada grado de error, una velocidad desde la que sí alcanza
-    // a frenar. Antes pedía 27 °/s por grado y por eso llegaba pegando y se pasaba de largo.
-    private double aimKp = 0.024;  // potencia por grado de error de ángulo
-    private double aimKd = 0.008;  // frenado por cada grado/segundo que gira la torreta
+    // valores pide unos 4 °/s por cada grado de error, una velocidad desde la que sí alcanza a
+    // frenar sin pasarse.
+    // Reescalados a grados REALES (antes cada "grado" del código eran ~4 grados reales).
+    private double aimKp = 0.008;  // potencia por grado de error de ángulo
+    private double aimKd = 0.002;  // frenado por cada grado/segundo que gira la torreta
     // Anticipar cómo cambia la dirección al gol al trasladarse el robot (con el objetivo respecto
     // al campo, los giros ya los cubre el IMU; esto es solo lo de desplazarse). Con 0 la torreta
     // esperaba a que apareciera el error y siempre iba un paso atrás. 0.001 anticipa ~1/3 de ese
     // movimiento; súbelo en vivo ("Aim rate FF") si sigue quedándose atrás al desplazarte.
     // La estimación tiene protecciones contra brincos de la cámara (ver abajo).
-    private double aimRateFf = 0.001;
+    private double aimRateFf = 0.0003;
 
     private double aimTargetAngleDeg = 0.0;
     private boolean aimTargetValid = false;
@@ -215,7 +220,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private double rawTurretRateDegPerSec = 0.0;   // sin filtrar, solo para ver el ruido
     private static final double TURRET_RATE_FILTER = 0.20;
     private static final double MAX_VELOCITY_TERM = 0.40; // tope del término de velocidad (pot.)
-    private static final double LIMIT_APPROACH_GAIN = 0.03; // pot. máx. hacia afuera por grado al límite
+    private static final double LIMIT_APPROACH_GAIN = 0.01; // pot. máx. hacia afuera por grado al límite
     private double chassisYawRateFiltered = 0.0;
     private static final double CHASSIS_RATE_FILTER = 0.5;
 
@@ -315,7 +320,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Estos dos se ajustan sumando, no multiplicando, para poder llegar a 0 y pasar a negativo.
     private static final int TUNABLE_GYRO_FF = 7;
     private static final int TUNABLE_AIM_RATE_FF = 8;
-    private static final double AIM_RATE_FF_STEP = 0.0005;
+    private static final double AIM_RATE_FF_STEP = 0.0001;
     private int tunableIndex = 0;
     private boolean lastTuneLeft = false;
     private boolean lastTuneRight = false;
@@ -396,7 +401,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             pinpoint.resetPosAndIMU();
             // Con odometría la velocidad del objetivo es limpia (no viene de la cámara), así que
             // se puede anticipar completa: ~1 / velocidad máxima de la torreta.
-            aimRateFf = 0.003;
+            aimRateFf = 0.0007;
         }
 
         limelight.pipelineSwitch(0);
