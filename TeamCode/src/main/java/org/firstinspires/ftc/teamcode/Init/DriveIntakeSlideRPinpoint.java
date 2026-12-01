@@ -150,6 +150,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // súbela mucho. Muy baja mete retraso al lazo y puede hacerlo oscilar.
     private double turretSlewPerSec = 15.0;
     private double lastTurretPower = 0.0;
+    private final ElapsedTime turretStartTimer = new ElapsedTime();
+    private static final double TURRET_START_POWER = 0.3;  // tope al dar Start
+    private static final double TURRET_SOFT_START_S = 1.0; // segundos para llegar al tope normal
     private final ElapsedTime turretSlewTimer = new ElapsedTime();
     // Potencia mínima para vencer la fricción (engranes cónicos + reducción 5:1). Ajustable en vivo:
     // si la torreta pega un jalón seco al empezar a corregir, bájala.
@@ -408,9 +411,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
         double startHeading = START_HEADING_DEG;
 
-        // Pinpoint: tryGet no truena si no está en la configuración; en ese caso queda null y la
-        // torreta sigue con IMU + Limelight. Se calibra aquí (en init el robot está quieto).
+        // Pinpoint: se busca primero como "pinpoint" y, si no, se toma el que esté configurado con
+        // CUALQUIER nombre (el ejemplo de goBILDA usa "odo"). Antes solo se buscaba "pinpoint":
+        // con otro nombre el código entraba sin avisar al modo IMU + cámara, y la torreta seguía
+        // lo que veía la cámara en vez de la odometría.
         pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
+        if (pinpoint == null) {
+            List<GoBildaPinpointDriver> pinpoints = hardwareMap.getAll(GoBildaPinpointDriver.class);
+            if (!pinpoints.isEmpty()) {
+                pinpoint = pinpoints.get(0);
+            }
+        }
+        String pinpointName = pinpoint != null ? hardwareMap.getNamesOf(pinpoint).toString() : "";
         if (pinpoint != null) {
             pinpoint.setOffsets(X_POD_OFFSET_MM, Y_POD_OFFSET_MM, DistanceUnit.MM);
             pinpoint.setEncoderResolution(POD_TYPE);
@@ -424,7 +436,14 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         limelight.pipelineSwitch(0);
         limelight.start();
 
-        telemetry.addLine("Robot Inicializado (Visión y Telemetría optimizadas).");
+        if (pinpoint != null) {
+            telemetry.addLine("ODOMETRÍA: ENCONTRADA " + pinpointName
+                    + " -> la torreta apunta con odometría.");
+        } else {
+            telemetry.addLine("!! ODOMETRÍA: NO ENCONTRADA. Agrega el goBILDA Pinpoint en la "
+                    + "configuración. Mientras, la torreta usa IMU + cámara.");
+        }
+        telemetry.addLine("Torreta AL FRENTE y robot en su marca antes de START.");
         telemetry.update();
 
         waitForStart();
@@ -433,12 +452,25 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         // y no en init, por si el robot se acomodó después de inicializar.
         if (pinpoint != null) {
             pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+            // Se espera (máx. 0.3 s) a que el Pinpoint ya reporte el cero: si no, las primeras
+            // vueltas pueden leer la posición vieja (por ejemplo, si el robot se cargó o acomodó
+            // después de INIT) y la torreta saldría disparada hacia un objetivo equivocado.
+            ElapsedTime settleTimer = new ElapsedTime();
+            while (opModeIsActive() && settleTimer.seconds() < 0.3) {
+                pinpoint.update();
+                Pose2D p0 = pinpoint.getPosition();
+                if (Math.abs(p0.getX(DistanceUnit.INCH)) < 0.5
+                        && Math.abs(p0.getY(DistanceUnit.INCH)) < 0.5
+                        && Math.abs(p0.getHeading(AngleUnit.DEGREES)) < 1.0) {
+                    break;
+                }
+            }
         }
 
         // El encoder se reseteó en init: si alguien movió la torreta a mano después, esto la regresa al frente.
         turret.setTargetPosition(0);
         turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        turret.setPower(0.30);
+        turret.setPower(0.15); // con la escala correcta la torreta es rápida: 0.30 era un jalón
 
         ElapsedTime initTimer = new ElapsedTime();
         initTimer.reset();
@@ -459,6 +491,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         pipelineTimer.reset();
         telemetryTimer.reset();
         turretSlewTimer.reset();
+        turretStartTimer.reset();
         lastRPM = getRPM();
 
         while (opModeIsActive()) {
@@ -865,7 +898,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
             lastTurretPower = desiredTurretPower;
 
-            double turretPower = clamp(desiredTurretPower + turretFeedForward, MAX_TURRET_POWER);
+            // Arranque suave: en el primer segundo la potencia máxima de la torreta sube de 0.3 a
+            // su tope, para que no salga a fondo al dar Start.
+            double maxPowerNow = Math.min(MAX_TURRET_POWER,
+                    TURRET_START_POWER + (MAX_TURRET_POWER - TURRET_START_POWER)
+                            * turretStartTimer.seconds() / TURRET_SOFT_START_S);
+            double turretPower = clamp(desiredTurretPower + turretFeedForward, maxPowerNow);
 
             // Muro suave: cerca del límite del apuntado, la potencia HACIA AFUERA se va reduciendo
             // (a 20° del límite, máximo 0.6; a 10°, 0.3; en el límite, 0). Antes solo se cortaba
