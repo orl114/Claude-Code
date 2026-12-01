@@ -81,8 +81,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Corrección que aprende la Limelight: diferencia entre lo que ve la cámara y lo que calcula la
     // odometría. Absorbe el error de GOAL_X_IN/GOAL_Y_IN y lo que la odometría se va desviando.
     private double visionOffsetDeg = 0.0;
-    private static final double VISION_OFFSET_GAIN = 0.15;  // qué tanto corrige con cada frame
-    private static final double VISION_OFFSET_MAX_DEG = 35.0;
+    private static final double VISION_OFFSET_GAIN = 0.10;  // qué tanto corrige con cada frame
+    private static final double VISION_OFFSET_MAX_DEG = 25.0;
+    // La cámara solo corrige con el robot estable: girando rápido, cualquier error en la latencia
+    // se vuelve grados de error y se "aprendía" como si fuera corrección real, mandando la
+    // torreta de lado en los movimientos bruscos.
+    private static final double VISION_LEARN_MAX_YAW_RATE = 60.0;    // °/s de giro del chasis
+    private static final double VISION_LEARN_MAX_TURRET_RATE = 120.0; // °/s de giro de la torreta
     // Si lo que ve la cámara difiere más que esto de lo esperado, se ignora (tag de pared,
     // detección falsa). Los tags de pared suelen quedar mucho más lejos que esto.
     private static final double VISION_GATE_DEG = 30.0;
@@ -613,10 +618,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     // Frame nuevo (la antigüedad del dato bajó de golpe): la visión fija el rumbo
                     // del objetivo respecto al campo. Se usan el ángulo de la torreta Y el yaw del
                     // chasis que había CUANDO se tomó la foto, porque en ese rato ya se movieron.
-                    double frameCaptureMs = aimClock.milliseconds() - lastLLStaleness;
+                    // Antigüedad REAL de la foto: lo que la cámara tardó en tomarla y procesarla,
+                    // más lo que lleva en el Control Hub. Antes solo se contaba lo segundo y se
+                    // quedaba 20-40 ms corto: en un giro brusco eso son ~10° de error por frame.
+                    double imageAgeMs = lastLLStaleness
+                            + result.getCaptureLatency() + result.getTargetingLatency();
+                    double frameCaptureMs = aimClock.milliseconds() - imageAgeMs;
                     if (frameCaptureMs > lastFrameCaptureMs + NEW_FRAME_MIN_GAP_MS) {
                         lastFrameCaptureMs = frameCaptureMs;
-                        int idx = historyIndexAtMsAgo(lastLLStaleness);
+                        int idx = historyIndexAtMsAgo(imageAgeMs);
+                        boolean steadyForVision =
+                                Math.abs(chassisYawRate) < VISION_LEARN_MAX_YAW_RATE
+                                && Math.abs(turretRateDegPerSec) < VISION_LEARN_MAX_TURRET_RATE;
                         double angleAtCapture = idx >= 0 ? angleHistoryDeg[idx] : turretAngleDeg;
                         double yawAtCapture = idx >= 0 ? yawHistoryDeg[idx] : yawUnwrappedDeg;
 
@@ -652,7 +665,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                             }
                             // Solo se aprende si la diferencia es razonable: un tag de pared o una detección falsa
                             // quedaría lejísimos y se ignora.
-                            if (!Double.isNaN(bestMeasured) && bestErr < VISION_GATE_DEG) {
+                            if (!Double.isNaN(bestMeasured) && bestErr < VISION_GATE_DEG
+                                    && steadyForVision) {
                                 double err = AngleUnit.normalizeDegrees(bestMeasured - odomAtCapture);
                                 visionOffsetDeg += VISION_OFFSET_GAIN * (err - visionOffsetDeg);
                                 visionOffsetDeg = clamp(visionOffsetDeg, VISION_OFFSET_MAX_DEG);
@@ -711,7 +725,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                                 }
                                 acceptFrame = pendingJumpCount >= BEARING_CONFIRM_FRAMES;
                             }
-                            if (useFrame && acceptFrame) {
+                            // Girando rápido no se cambia el rumbo con la cámara: el IMU lo
+                            // sostiene, y la cámara corrige en cuanto el robot se estabiliza.
+                            if (useFrame && acceptFrame && steadyForVision) {
                                 pendingJumpCount = 0;
                             } else {
                                 useFrame = false; // se ignora este frame: no toca rumbo ni velocidad
