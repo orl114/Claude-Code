@@ -29,24 +29,24 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Si siempre arranca mirando al frente del campo, déjalo en 0.
     private static final double START_HEADING_DEG = 0.0;
 
-    // El robot arranca DÁNDOLE LA ESPALDA al gol (mirando recto en dirección contraria a la Hive
-    // roja), así que desde el inicio se sabe dónde está: justo detrás, con la torreta a 180°.
+    // El robot arranca VIENDO el gol de frente (Loading Zone rojo, hacia la Hive roja), así que
+    // desde el inicio se sabe dónde está: justo enfrente, con la torreta al frente (0°).
     // Con eso y el IMU, la torreta apunta al gol aunque la cámara todavía no vea el tag.
     // Sin odometría, el IMU solo compensa los GIROS: si el robot se traslada, la dirección real
     // al gol cambia y eso lo corrige la cámara en cuanto ve el tag.
-    private static final double START_GOAL_TURRET_ANGLE_DEG = 180.0;
+    private static final double START_GOAL_TURRET_ANGLE_DEG = 0.0;
 
     // ===== Odometría (goBILDA Pinpoint) =====
     // Si en la configuración del robot hay un "goBILDA Pinpoint" llamado "pinpoint", la torreta
     // apunta por geometría: sabe dónde está el robot y dónde está el gol, y calcula el ángulo en
     // cada vuelta del loop, también al desplazarse. Si no lo encuentra, funciona como antes
-    // (IMU + Limelight). La Limelight, cuando ve el tag, corrige el error acumulado.
+    // (IMU + Limelight). Con odometría la cámara NO interviene, salvo que se prenda la corrección
+    // con el stick izquierdo (botón) del gamepad 2.
     //
-    // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, de espaldas a la Hive):
+    // Coordenadas respecto a la posición de ARRANQUE (Loading Zone rojo, viendo la Hive):
     // X = hacia el frente del robot al arrancar, Y = hacia su izquierda, en pulgadas.
-    // El gol queda DETRÁS, por eso X es negativa.
-    private static final double GOAL_X_IN = -70.0;  // medido: 70" del centro del robot, por el piso
-    private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo detrás al arrancar
+    private static final double GOAL_X_IN = 70.0;   // medido: 70" del centro del robot, por el piso
+    private static final double GOAL_Y_IN = 0.0;    // 0 = el gol queda justo enfrente al arrancar
     // Dónde está el eje de la torreta respecto al centro de seguimiento del Pinpoint (pulgadas).
     private static final double TURRET_OFFSET_X_IN = 0.0;  // + hacia el frente
     private static final double TURRET_OFFSET_Y_IN = 0.0;  // + hacia la izquierda
@@ -81,6 +81,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Corrección que aprende la Limelight: diferencia entre lo que ve la cámara y lo que calcula la
     // odometría. Absorbe el error de GOAL_X_IN/GOAL_Y_IN y lo que la odometría se va desviando.
     private double visionOffsetDeg = 0.0;
+    // APAGADA por defecto: con odometría la torreta apunta solo por geometría. Si la cámara
+    // corrige, al mover un tag (o ver uno equivocado) la torreta lo sigue aunque el robot no se
+    // mueva. Se prende/apaga con el botón del stick izquierdo del gamepad 2 (presionar el stick),
+    // por si la odometría se desvía durante el match.
+    private boolean visionCorrectionEnabled = false;
+    private boolean lastVisionToggle = false;
     private static final double VISION_OFFSET_GAIN = 0.10;  // qué tanto corrige con cada frame
     private static final double VISION_OFFSET_MAX_DEG = 25.0;
     // La cámara solo corrige con el robot estable: girando rápido, cualquier error en la latencia
@@ -491,6 +497,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
             lastDpadUp = curDpadUp;
 
+            // Botón del stick izquierdo (gamepad 2): prende/apaga la corrección con cámara en modo
+            // odometría. Al apagarla se borra lo aprendido, para que apunte solo por geometría.
+            boolean curVisionToggle = gamepad2.left_stick_button;
+            if (curVisionToggle && !lastVisionToggle) {
+                visionCorrectionEnabled = !visionCorrectionEnabled;
+                visionOffsetDeg = 0.0;
+            }
+            lastVisionToggle = curVisionToggle;
+
             // Velocidad a la que debe girar la torreta respecto al chasis para contrarrestar el
             // giro del chasis (dato del IMU, limpio y al ritmo del loop).
             double counterRate = turretYawSign * chassisYawRate;
@@ -665,8 +680,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                             }
                             // Solo se aprende si la diferencia es razonable: un tag de pared o una detección falsa
                             // quedaría lejísimos y se ignora.
-                            if (!Double.isNaN(bestMeasured) && bestErr < VISION_GATE_DEG
-                                    && steadyForVision) {
+                            if (visionCorrectionEnabled && !Double.isNaN(bestMeasured)
+                                    && bestErr < VISION_GATE_DEG && steadyForVision) {
                                 double err = AngleUnit.normalizeDegrees(bestMeasured - odomAtCapture);
                                 visionOffsetDeg += VISION_OFFSET_GAIN * (err - visionOffsetDeg);
                                 visionOffsetDeg = clamp(visionOffsetDeg, VISION_OFFSET_MAX_DEG);
@@ -793,7 +808,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     // Con odometría: ángulo calculado por geometría + la corrección de la cámara.
                     // Sin odometría: rumbo guardado traducido con el yaw del IMU.
                     double rawTarget = (pinpoint != null)
-                            ? odomTargetDeg + visionOffsetDeg
+                            ? odomTargetDeg + (visionCorrectionEnabled ? visionOffsetDeg : 0.0)
                             : aimFieldBearingDeg + turretYawSign * yawUnwrappedDeg;
 
                     // Desenredado de verdad: un mismo rumbo se apunta igual con X que con X±360.
@@ -1081,7 +1096,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 else if (unwinding) modo = "DESENREDANDO";
                 else if (targetOutOfRange) modo = "GOL DETRÁS - espera en el límite";
                 else if (pinpoint != null) modo = tagLostTimer.seconds() <= TAG_MEMORY_TIMEOUT
-                        ? "ODOMETRÍA + cámara corrigiendo" : "ODOMETRÍA (sin ver tag)";
+                        ? (visionCorrectionEnabled ? "ODOMETRÍA + cámara corrigiendo" : "ODOMETRÍA")
+                        : "ODOMETRÍA (sin ver tag)";
                 else if (tagLostTimer.seconds() <= TAG_MEMORY_TIMEOUT) modo = "AUTO (Locked)";
                 else if (gamepad2.b) modo = "BUSCANDO (B)";
                 else modo = bearingFromTag
@@ -1101,8 +1117,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     // giro a la IZQUIERDA -> heading sube.
                     telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                             odomX, odomY, odomHeadingDeg);
-                    telemetry.addData("Al gol: distancia / corrección cámara", "%.0f\" / %+.1f°",
-                            odomGoalDistIn, visionOffsetDeg);
+                    telemetry.addData("Al gol: distancia", "%.0f\"", odomGoalDistIn);
+                    telemetry.addData("Corrección con cámara (stick izq. G2)", visionCorrectionEnabled
+                            ? String.format("PRENDIDA (%+.1f°)", visionOffsetDeg) : "APAGADA");
                 } else {
                     telemetry.addLine("Odometría: NO encontrada (sin 'pinpoint' en la config)");
                 }
