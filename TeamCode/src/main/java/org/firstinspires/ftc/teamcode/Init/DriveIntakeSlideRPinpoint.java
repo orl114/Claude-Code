@@ -1,41 +1,94 @@
 package org.firstinspires.ftc.teamcode.Init;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import com.qualcomm.hardware.lynx.LynxModule;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.AngularVelocity;
-import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 import java.util.List;
 
+/**
+ * TeleOp principal: chasis field-centric, torreta que apunta a la Hive con la odometría
+ * (goBILDA Pinpoint, sin cámara), shooter con PID y ráfagas, e intake de dos motores.
+ *
+ * Antes de dar INIT: torreta apuntando AL FRENTE (ahí se pone su cero).
+ * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
+ *
+ * Gamepad 1: stick izq. = mover, stick der. = girar, A = lento,
+ *            Y = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
+ *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
+ *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1.
+ * Gamepad 2: dpad derecha/izquierda = RPM +/- 25, X = apagar shooter,
+ *            LB/RB = elegir parámetro del ajuste en vivo, Y/A = subirlo/bajarlo,
+ *            stick der. = torreta a mano (mientras lo mueves), dpad abajo = centrar torreta,
+ *            dpad arriba = invertir el sentido de la torreta (si apunta al revés).
+ */
 @TeleOp(name = "LimelightTurretR_Pinpoint", group = "TeleOp")
 public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
-    // Heading (grados) con el que el robot arranca el TeleOp, respecto al frente del campo.
-    // Si siempre arranca mirando al frente del campo, déjalo en 0.
-    private static final double START_HEADING_DEG = 0.0;
+    // =====================================================================
+    // CANCHA (pulgadas), respecto a donde arranca el robot
+    // =====================================================================
+    // Origen = centro del robot al dar START. X = hacia el frente del robot al arrancar,
+    // Y = hacia su izquierda. El robot arranca viendo la Hive, que está 70" enfrente.
+    private static final double GOAL_X_IN = 70.0;
+    private static final double GOAL_Y_IN = 0.0;
 
-    // true: resetea el yaw del IMU en init (el robot debe arrancar mirando al frente del campo).
-    // false: conserva el yaw que dejó el autónomo.
-    private static final boolean RESET_YAW_ON_INIT = true;
+    // =====================================================================
+    // PINPOINT
+    // =====================================================================
+    // Pod de adelante/atrás a 5.5" del centro hacia un lado; pod de los lados a 5 cm.
+    private static final double X_POD_OFFSET_MM = 139.7;
+    private static final double Y_POD_OFFSET_MM = -50.0;
+    private static final GoBildaPinpointDriver.GoBildaOdometryPods POD_TYPE =
+            GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD;
+    private static final GoBildaPinpointDriver.EncoderDirection X_POD_DIRECTION =
+            GoBildaPinpointDriver.EncoderDirection.FORWARD;
+    private static final GoBildaPinpointDriver.EncoderDirection Y_POD_DIRECTION =
+            GoBildaPinpointDriver.EncoderDirection.FORWARD;
 
+    // =====================================================================
+    // TORRETA (misma lógica que "Torreta Odometría")
+    // =====================================================================
+    // Motor goBILDA 5203 de 1150 RPM (145.1 ticks por vuelta) con engranes 120T/24T = 5:1.
+    private static final double TICKS_PER_DEGREE = 145.1 * 5.0 / 360.0; // ≈ 2.02
+    // true = con potencia positiva la torreta gira a la DERECHA (horario visto desde arriba).
+    // Si apunta al lado contrario, se invierte en vivo con dpad arriba (gamepad 2).
+    private static final boolean TURRET_POSITIVE_IS_CLOCKWISE = true;
+    // Los cables aguantan ~340° por lado desde el frente.
+    private static final double AIM_LIMIT_DEG = 300.0;  // hasta dónde apunta sola
+    private static final double MAX_ANGLE_DEG = 330.0;  // corte de potencia (seguridad)
+
+    private static final double TURRET_KP = 0.010;  // potencia por grado de error
+    private static final double TURRET_KF = 0.0007; // potencia por °/s que debe girar (~1 / vel. máxima)
+    private static final double TURRET_KD = 0.001;  // potencia por °/s de diferencia de velocidad
+    private static final double MAX_VELOCITY_TERM = 0.3;
+    private static final double DEADZONE_DEG = 1.0;
+    private static final double MIN_TURRET_POWER = 0.04;  // para vencer la fricción estando quieta
+    private static final double MAX_TURRET_POWER = 0.8;
+    private static final double LIMIT_APPROACH_GAIN = 0.01; // frena al acercarse al límite
+    private static final double MANUAL_TURRET_POWER = 0.3;
+    private static final double CENTER_KP = 0.01;
+    private static final double CENTER_MAX_POWER = 0.3;
+    private static final double SOFT_START_S = 1.0;     // la potencia máxima sube en este tiempo
+    private static final double SOFT_START_POWER = 0.3; // potencia máxima al dar START
+
+    // =====================================================================
+    // CHASIS
+    // =====================================================================
     private static final double SHOOT_SPEED_SCALE = 0.45; // velocidad del chasis con "A" (gamepad 1)
 
-    // Visión e IMU
-    Limelight3A limelight;
-    IMU imu;
-
-    // SubSistemas
+    // =====================================================================
+    // SHOOTER
+    // =====================================================================
     private DcMotorEx shooter;
     private DcMotorEx turret;
     // mI1/mI2 (motores del intake) viven en Robot, como robot.mI1 / robot.mI2.
@@ -44,67 +97,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Tolerancia de RPM para disparo
     private static final double RPM_TOLERANCE = 25.0;
 
-    // =====================================================================
-    // TORRETA: igual que la versión original (apuntado directo con la Limelight).
-    // =====================================================================
-    private static final double MOTOR_TICKS_PER_REV = 537.7;
-    private static final double GEAR_RATIO = 1.0; // pendiente: medir dientes de los engranajes (dientes torreta / dientes piñón)
-    private static final double TICKS_PER_DEGREE = (MOTOR_TICKS_PER_REV * GEAR_RATIO) / 360.0;
-
-    private static final double MAX_TURRET_ANGLE_DEG = 100.0;
-    private static final double MIN_TURRET_ANGLE_DEG = -100.0;
-    private static final double MAX_TURRET_TICKS = MAX_TURRET_ANGLE_DEG * TICKS_PER_DEGREE;
-    private static final double MIN_TURRET_TICKS = MIN_TURRET_ANGLE_DEG * TICKS_PER_DEGREE;
-
-    private static final double MAX_TURRET_POWER = 0.75;
-    private static final double MIN_TURRET_POWER = 0.08;
-    private static final double MANUAL_TURRET_POWER_SCALE = 0.50;
-    private static final double MANUAL_OVERRIDE_DEADZONE = 0.10;
-
-    // Límite suave del auto-aim: si el objetivo queda más allá, la torreta se queda en el límite
-    // (sin desenredar) y la telemetría pide girar el chasis. Evita el ciclo apuntar -> desenredar -> apuntar.
-    private static final double AUTO_AIM_LIMIT_DEG = 88.0;
-
-    // Desenredado de cables (seguridad): solo se activa si la torreta pasa del límite suave
-    // (inercia o tras el control manual). Vuelve hacia el centro hasta quedar cerca de 0°.
-    private static final double UNWIND_THRESHOLD_DEG = 95.0;
-    private static final double UNWIND_EXIT_DEG = 10.0;
-    private static final double UNWIND_MAX_POWER = 0.60;
-    private static final double UNWIND_KP = 0.02;
-    private static final double SWEEP_POWER = 0.25;
-
-    // Centrado con dpad_down (gamepad 2): control proporcional para no oscilar
-    private static final double CENTER_KP = 0.02;
-    private static final double CENTER_MAX_POWER = 0.40;
-    private static final double CENTER_TOLERANCE_DEG = 1.0;
-
-    private static final double DEADZONE_TX = 0.50;
-    private static final double ALIGN_KP = 0.035;
-    // Compensación del giro del chasis en la torreta. En 0 a propósito: en la versión original el
-    // IMU estaba configurado con otra orientación y no medía el giro del chasis, así que este
-    // término valía ~0 en la práctica. Ahora el IMU sí está bien orientado (lo necesita el
-    // field-centric); con un valor distinto de 0, la torreta se comportaría distinto a la original.
-    private static final double GYRO_FF_KP = 0.0;
-    private static final double GYRO_FF_SIGN = 1.0;
-
-    // Resultados de la Limelight más viejos que esto (ms) se ignoran
-    private static final long MAX_LL_STALENESS_MS = 100;
-
-    // Filtro anti-parpadeo y Escaneo Automático
-    private ElapsedTime tagLostTimer = new ElapsedTime();
-    private static final double TAG_MEMORY_TIMEOUT = 0.3;
-
-    // Rotación de pipelines de la Limelight si lleva tiempo sin detectar el AprilTag.
-    // Configura los pipelines 0, 1 y 2 en la interfaz web de la Limelight.
-    private static final int PIPELINE_COUNT = 3;
-    private static final double PIPELINE_SWITCH_SECONDS = 1.0; // tiempo en cada pipeline antes de pasar al siguiente
-    private ElapsedTime pipelineTimer = new ElapsedTime();
-    private int currentPipeline = 0;
-    private boolean sweepDirectionRight = true;
-
-    // =====================================================================
-    // SHOOTER
-    // =====================================================================
     private final double ENCODER_CPR = 28.0;
     private final double ULTRA_RATIO = 2.89;
 
@@ -168,7 +160,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        Chassis chassis = new Chassis(hardwareMap, telemetry);
+        Chassis chassis = new Chassis(hardwareMap, telemetry, this);
         Robot robot = new Robot(hardwareMap, telemetry);
 
         List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
@@ -176,8 +168,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             module.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        imu = hardwareMap.get(IMU.class, "imu");
         batteryVoltageSensor = hardwareMap.voltageSensor.iterator().next();
 
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
@@ -188,149 +178,173 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         turret = hardwareMap.get(DcMotorEx.class, "turret");
         turret.setDirection(DcMotor.Direction.REVERSE);
         turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // Control Hub montado vertical en la parte de atrás: logo hacia atrás, USB a la derecha.
-        RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD,
-                RevHubOrientationOnRobot.UsbFacingDirection.RIGHT
-        );
-        imu.initialize(new IMU.Parameters(orientation));
-        if (RESET_YAW_ON_INIT) {
-            imu.resetYaw();
+        // Pinpoint con cualquier nombre: primero "pinpoint", si no, el que esté configurado.
+        GoBildaPinpointDriver pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
+        if (pinpoint == null) {
+            List<GoBildaPinpointDriver> all = hardwareMap.getAll(GoBildaPinpointDriver.class);
+            if (!all.isEmpty()) {
+                pinpoint = all.get(0);
+            }
         }
-
-        double startHeading = START_HEADING_DEG;
-
-        limelight.pipelineSwitch(0);
-        limelight.start();
-
-        telemetry.addLine("Robot Inicializado (Visión y Telemetría optimizadas).");
+        if (pinpoint != null) {
+            pinpoint.setOffsets(X_POD_OFFSET_MM, Y_POD_OFFSET_MM, DistanceUnit.MM);
+            pinpoint.setEncoderResolution(POD_TYPE);
+            pinpoint.setEncoderDirections(X_POD_DIRECTION, Y_POD_DIRECTION);
+            pinpoint.resetPosAndIMU();
+            telemetry.addLine("Odometría ENCONTRADA " + hardwareMap.getNamesOf(pinpoint));
+        } else {
+            telemetry.addLine("!! Odometría NO ENCONTRADA: agrega el goBILDA Pinpoint a la configuración.");
+            telemetry.addLine("   Sin ella la torreta solo se mueve a mano.");
+        }
+        telemetry.addLine("Torreta AL FRENTE. Robot en su marca viendo la Hive. Luego START.");
         telemetry.update();
 
         waitForStart();
 
-        // El encoder se reseteó en init: si alguien movió la torreta a mano después, esto la regresa al frente.
-        turret.setTargetPosition(0);
-        turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        turret.setPower(0.30);
-
-        ElapsedTime initTimer = new ElapsedTime();
-        initTimer.reset();
-
-        while (opModeIsActive() && turret.isBusy() && initTimer.seconds() < 1.5) {
-            telemetry.addLine("Centrando torreta al frente (0°)...");
-            telemetry.update();
+        // El origen es la posición de arranque. Se espera (máx. 0.3 s) a que el Pinpoint ya lo
+        // reporte, para no apuntar con una posición vieja en las primeras vueltas.
+        if (pinpoint != null) {
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+            ElapsedTime settle = new ElapsedTime();
+            while (opModeIsActive() && settle.seconds() < 0.3) {
+                pinpoint.update();
+                Pose2D p0 = pinpoint.getPosition();
+                if (Math.abs(p0.getX(DistanceUnit.INCH)) < 0.5
+                        && Math.abs(p0.getY(DistanceUnit.INCH)) < 0.5
+                        && Math.abs(p0.getHeading(AngleUnit.DEGREES)) < 1.0) {
+                    break;
+                }
+            }
         }
-
-        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         boolean lastDpadRight = false;
         boolean lastDpadLeft = false;
-        boolean unwinding = false;
+
+        // Estado de la torreta
+        double turretSign = TURRET_POSITIVE_IS_CLOCKWISE ? -1.0 : 1.0;
+        boolean lastDpadUp = false;
+        double lastRawTarget = 0.0;
+        boolean haveLastTarget = false;
+        double targetRate = 0.0;
+        double turretRate = 0.0;
+        double turretTarget = 0.0;
+        ElapsedTime loopTimer = new ElapsedTime();
+        ElapsedTime startTimer = new ElapsedTime();
 
         pidTimer.reset();
         boostTimer.reset();
         armTimer.reset();
-        tagLostTimer.reset();
-        pipelineTimer.reset();
         telemetryTimer.reset();
         lastRPM = getRPM();
         shooterRpmFiltered = lastRPM;
 
         while (opModeIsActive()) {
+            double loopDt = Math.max(loopTimer.seconds(), 1e-3);
+            loopTimer.reset();
 
             // =========================================================
-            // 1. LECTURA DE IMU Y TORRETA (versión original)
+            // 1. ODOMETRÍA
             // =========================================================
-            YawPitchRollAngles orientationData = imu.getRobotYawPitchRollAngles();
-            double yaw = orientationData.getYaw(AngleUnit.DEGREES);
-            limelight.updateRobotOrientation(yaw);
-
-            AngularVelocity angularVelocity = imu.getRobotAngularVelocity(AngleUnit.DEGREES);
-            double chassisYawRate = angularVelocity.zRotationRate;
-            double gyroFeedForward = -chassisYawRate * GYRO_FF_KP * GYRO_FF_SIGN;
-
-            // Auto-aim siempre activo; mover el stick derecho del gamepad 2 toma control manual mientras se mueve
-            boolean manualOverride = Math.abs(gamepad2.right_stick_x) > MANUAL_OVERRIDE_DEADZONE;
-
-            double turretPositionTicks = turret.getCurrentPosition();
-            double turretAngleDeg = turretPositionTicks / TICKS_PER_DEGREE;
-            double desiredTurretPower = 0;
-            boolean targetOutOfRange = false;
-
-            // Desenredado de cables (con histéresis)
-            if (Math.abs(turretAngleDeg) >= UNWIND_THRESHOLD_DEG) {
-                unwinding = true;
-            } else if (Math.abs(turretAngleDeg) <= UNWIND_EXIT_DEG) {
-                unwinding = false;
+            double odomX = 0.0, odomY = 0.0, headingDeg = 0.0;
+            if (pinpoint != null) {
+                pinpoint.update();
+                Pose2D pose = pinpoint.getPosition();
+                odomX = pose.getX(DistanceUnit.INCH);
+                odomY = pose.getY(DistanceUnit.INCH);
+                headingDeg = pose.getHeading(AngleUnit.DEGREES);
             }
 
-            if (gamepad2.dpad_down) {
-                if (Math.abs(turretAngleDeg) > CENTER_TOLERANCE_DEG) {
-                    desiredTurretPower = clamp(-turretAngleDeg * CENTER_KP, CENTER_MAX_POWER);
-                }
+            // =========================================================
+            // 2. TORRETA (apunta a la Hive con la odometría)
+            // =========================================================
+            boolean dpadUp = gamepad2.dpad_up;
+            if (dpadUp && !lastDpadUp) {
+                turretSign = -turretSign;
+                haveLastTarget = false; // el objetivo cambia de lado: no medir un "salto" como velocidad
             }
-            else if (unwinding && !manualOverride) {
-                // Ignora el auto-aim y regresa la torreta hacia el centro (0°)
-                desiredTurretPower = clamp(-turretAngleDeg * UNWIND_KP, UNWIND_MAX_POWER);
-            }
-            else if (!manualOverride) {
-                LLResult result = limelight.getLatestResult();
+            lastDpadUp = dpadUp;
 
-                boolean tagVisible = result != null && result.isValid() && result.getTa() > 0.0
-                        && result.getStaleness() <= MAX_LL_STALENESS_MS;
+            double turretAngle = turret.getCurrentPosition() / TICKS_PER_DEGREE;
+            turretRate += 0.3 * (turret.getVelocity() / TICKS_PER_DEGREE - turretRate);
 
-                if (tagVisible) {
-                    tagLostTimer.reset();
-                    pipelineTimer.reset(); // con tag visible se queda en el pipeline actual
-                    double tx = result.getTx();
+            String turretMode;
+            double turretPower;
+            if (Math.abs(gamepad2.right_stick_x) > 0.1) {
+                turretMode = "MANUAL";
+                turretPower = gamepad2.right_stick_x * MANUAL_TURRET_POWER;
+                haveLastTarget = false; // al volver a apuntar, no medir velocidad con un dato viejo
+            } else if (gamepad2.dpad_down) {
+                turretMode = "CENTRANDO";
+                turretPower = Math.abs(turretAngle) > 1.0
+                        ? clamp(-turretAngle * CENTER_KP, CENTER_MAX_POWER) : 0.0;
+                haveLastTarget = false;
+            } else if (pinpoint == null) {
+                turretMode = "SIN ODOMETRÍA (solo manual)";
+                turretPower = 0.0;
+            } else {
+                turretMode = "APUNTANDO";
+                // Dirección a la Hive respecto al frente del robot (antihorario positivo), pasada
+                // a la convención de la torreta.
+                double bearing = Math.toDegrees(Math.atan2(GOAL_Y_IN - odomY, GOAL_X_IN - odomX));
+                double rawTarget = turretSign * AngleUnit.normalizeDegrees(bearing - headingDeg);
 
-                    if (Math.abs(tx) > DEADZONE_TX) {
-                        desiredTurretPower = (tx * ALIGN_KP) + gyroFeedForward;
-                        desiredTurretPower = clamp(desiredTurretPower, MAX_TURRET_POWER);
-                        if (Math.abs(desiredTurretPower) < MIN_TURRET_POWER) {
-                            desiredTurretPower = (desiredTurretPower > 0) ? MIN_TURRET_POWER : -MIN_TURRET_POWER;
-                        }
-                    } else {
-                        desiredTurretPower = gyroFeedForward;
-                    }
-
-                    // Límite suave: no seguir el objetivo más allá de AUTO_AIM_LIMIT_DEG
-                    if ((turretAngleDeg >= AUTO_AIM_LIMIT_DEG && desiredTurretPower > 0)
-                            || (turretAngleDeg <= -AUTO_AIM_LIMIT_DEG && desiredTurretPower < 0)) {
-                        desiredTurretPower = 0.0;
-                        targetOutOfRange = true;
-                    }
+                // Qué tan rápido cambia ese ángulo (al girar o desplazarse el robot), para que la
+                // torreta lo acompañe al mismo tiempo en vez de ir detrás.
+                if (haveLastTarget) {
+                    double rate = AngleUnit.normalizeDegrees(rawTarget - lastRawTarget) / loopDt;
+                    targetRate += 0.5 * (rate - targetRate);
                 } else {
-                    // Sin tag más allá de la memoria corta: rota al siguiente pipeline
-                    if (tagLostTimer.seconds() >= TAG_MEMORY_TIMEOUT
-                            && pipelineTimer.seconds() > PIPELINE_SWITCH_SECONDS) {
-                        currentPipeline = (currentPipeline + 1) % PIPELINE_COUNT;
-                        limelight.pipelineSwitch(currentPipeline);
-                        pipelineTimer.reset();
+                    targetRate = 0.0;
+                }
+                lastRawTarget = rawTarget;
+                haveLastTarget = true;
+
+                // Un mismo rumbo se apunta con X o X±360. Se usa el equivalente más cercano a donde
+                // está la torreta, dentro de ±AIM_LIMIT_DEG: así no acumula vueltas en los cables.
+                double best = Double.NaN;
+                for (int k = -1; k <= 1; k++) {
+                    double c = AngleUnit.normalizeDegrees(rawTarget) + 360.0 * k;
+                    if (Math.abs(c) <= AIM_LIMIT_DEG
+                            && (Double.isNaN(best) || Math.abs(c - turretAngle) < Math.abs(best - turretAngle))) {
+                        best = c;
                     }
-                    if (tagLostTimer.seconds() < TAG_MEMORY_TIMEOUT) {
-                        desiredTurretPower = gyroFeedForward;
-                    } else {
-                        if (turretAngleDeg >= 45.0) {
-                            sweepDirectionRight = false;
-                        } else if (turretAngleDeg <= -45.0) {
-                            sweepDirectionRight = true;
-                        }
-                        desiredTurretPower = (sweepDirectionRight ? SWEEP_POWER : -SWEEP_POWER) + gyroFeedForward;
+                }
+                turretTarget = best;
+
+                double error = turretTarget - turretAngle;
+                boolean inDeadzone = Math.abs(error) <= DEADZONE_DEG;
+                double velocityTerm = clamp(TURRET_KD * (targetRate - turretRate), MAX_VELOCITY_TERM);
+                turretPower = (inDeadzone ? 0.0 : TURRET_KP * error) + TURRET_KF * targetRate + velocityTerm;
+                if (!inDeadzone && Math.abs(turretPower) < MIN_TURRET_POWER && Math.abs(turretRate) < 5.0) {
+                    turretPower = Math.signum(error) * MIN_TURRET_POWER;
+                }
+
+                // Frena al acercarse al límite (no llega rápido y se pasa).
+                if (Math.signum(turretPower) == Math.signum(turretAngle)) {
+                    double maxOut = Math.max(0.0, AIM_LIMIT_DEG - Math.abs(turretAngle)) * LIMIT_APPROACH_GAIN;
+                    if (Math.abs(turretPower) > maxOut) {
+                        turretPower = Math.signum(turretPower) * maxOut;
                     }
                 }
             }
-            else {
-                desiredTurretPower = gamepad2.right_stick_x * MANUAL_TURRET_POWER_SCALE;
-            }
 
-            desiredTurretPower = applyTurretLimits(turretPositionTicks, desiredTurretPower);
-            turret.setPower(desiredTurretPower);
+            // Arranque suave y tope de potencia.
+            double maxTurretNow = Math.min(MAX_TURRET_POWER,
+                    SOFT_START_POWER + (MAX_TURRET_POWER - SOFT_START_POWER) * startTimer.seconds() / SOFT_START_S);
+            turretPower = clamp(turretPower, maxTurretNow);
+
+            // Corte de seguridad para los cables.
+            if ((turretAngle >= MAX_ANGLE_DEG && turretPower > 0)
+                    || (turretAngle <= -MAX_ANGLE_DEG && turretPower < 0)) {
+                turretPower = 0.0;
+            }
+            turret.setPower(turretPower);
 
             // =========================================================
-            // 2. GAMEPAD 2: CONTROL DE RPM (DE 25 EN 25)
+            // 3. GAMEPAD 2: CONTROL DE RPM (DE 25 EN 25) Y AJUSTE EN VIVO
             // =========================================================
             boolean currentDpadRight = gamepad2.dpad_right;
             if (currentDpadRight && !lastDpadRight) {
@@ -383,7 +397,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             lastTuneDown = curTuneDown;
 
             // =========================================================
-            // 3. PID DEL SHOOTER (con recuperación agresiva para ráfagas)
+            // 4. PID DEL SHOOTER (con recuperación agresiva para ráfagas)
             // =========================================================
             // RPM filtradas: la lectura del encoder del shooter trae ruido, y multiplicado por kP
             // hacía brincar la potencia sin disparar. Con el filtro se mueve en un rango angosto.
@@ -482,17 +496,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
 
             // =========================================================
-            // 4. GAMEPAD 1: CHASIS (más lento con "A") E INTAKE DE DOS MOTORES (AL 80%)
+            // 5. GAMEPAD 1: CHASIS FIELD-CENTRIC (lento con "A") E INTAKE DE DOS MOTORES (AL 80%)
             // =========================================================
             double driveScale = gamepad1.a ? SHOOT_SPEED_SCALE : 1.0;
-
-            // Field-centric siempre activo. Con "Y" (gamepad 1) y el robot mirando al frente del
-            // campo, se recalibra el yaw del IMU.
-            if (gamepad1.y) {
-                imu.resetYaw();
-                startHeading = 0.0;
+            if (gamepad1.y && pinpoint != null) {
+                // Recalibra el frente: SOLO con el robot viendo hacia donde arrancó.
+                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, odomX, odomY, AngleUnit.DEGREES, 0));
+                headingDeg = 0.0;
             }
-            double hRad = Math.toRadians(yaw + startHeading);
+            double hRad = Math.toRadians(headingDeg);
             double fieldFwd = -gamepad1.left_stick_y * driveScale;  // adelante del campo
             double fieldRight = gamepad1.left_stick_x * driveScale; // derecha del campo
             double robotFwd = fieldFwd * Math.cos(hRad) - fieldRight * Math.sin(hRad);
@@ -524,20 +536,17 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             robot.mI2.setPower(mi2Power);
 
             // =========================================================
-            // 5. TELEMETRÍA CONTROLADA (Cada 100ms)
+            // 6. TELEMETRÍA CONTROLADA (Cada 100ms)
             // =========================================================
             if (telemetryTimer.milliseconds() > 100) {
                 // Listo si está en o por encima del objetivo (durante el boost va más arriba a propósito)
                 boolean rpmEnRango = targetRPM > 0 && currentRPM >= targetRPM - RPM_TOLERANCE;
-                String modo;
-                if (gamepad2.dpad_down) modo = "CENTRANDO";
-                else if (manualOverride) modo = "MANUAL";
-                else if (unwinding) modo = "DESENREDANDO";
-                else if (targetOutOfRange) modo = "FUERA DE RANGO - GIRA EL CHASIS";
-                else modo = tagLostTimer.seconds() > TAG_MEMORY_TIMEOUT ? "BUSCANDO (Escaneo)" : "AUTO (Locked)";
-                telemetry.addData("Modo Torreta", modo);
-                telemetry.addData("Pipeline Limelight", currentPipeline);
-                telemetry.addData("Ángulo Torreta", "%.1f° (Max ±100°)", turretAngleDeg);
+                telemetry.addData("Torreta", turretMode);
+                telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", turretAngle, turretTarget);
+                telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
+                        odomX, odomY, headingDeg);
+                telemetry.addData("Distancia a la Hive", "%.0f\"",
+                        Math.hypot(GOAL_X_IN - odomX, GOAL_Y_IN - odomY));
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Objetivo efectivo", "%.0f RPM%s", effTarget, burstActive ? " (BOOST ráfaga)" : "");
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
@@ -545,6 +554,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         lastShooterPower, shooter.getVelocity());
                 telemetry.addData("Ajuste en vivo (LB/RB elige, Y sube, A baja)",
                         "%s = %.6f", TUNABLE_NAMES[tunableIndex], getTunableValue(tunableIndex));
+                telemetry.addData("Sentido torreta (dpad arriba invierte)", turretSign < 0 ? "normal" : "invertido");
                 telemetry.update();
                 telemetryTimer.reset();
             }
@@ -555,7 +565,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         robot.mI2.setPower(0.0);
         shooter.setPower(0.0);
         turret.setPower(0.0);
-        limelight.stop();
     }
 
     private double getTunableValue(int index) {
@@ -570,16 +579,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     private static double clamp(double value, double maxAbs) {
         return Math.max(-maxAbs, Math.min(maxAbs, value));
-    }
-
-    private double applyTurretLimits(double currentTicks, double requestedPower) {
-        if (currentTicks >= MAX_TURRET_TICKS && requestedPower > 0) {
-            return 0.0;
-        }
-        if (currentTicks <= MIN_TURRET_TICKS && requestedPower < 0) {
-            return 0.0;
-        }
-        return requestedPower;
     }
 
     private double getRPM() {
