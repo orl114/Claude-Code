@@ -40,14 +40,16 @@ public class AutoPinpointBase extends LinearOpMode {
     // ===== Recorrido (pulgadas y grados) =====
     // Paso 1: diagonal hacia adelante y a la derecha.
     private static final double DIAG1_FORWARD_IN = 24.0;
-    private static final double DIAG1_RIGHT_IN = 24.0;
-    // Paso 2: giro a la derecha.
+    private static final double DIAG1_RIGHT_IN = 30.0;   // antes 24: le faltaba un poco a la derecha
+    // Paso 2: hacia adelante (recto).
+    private static final double FORWARD1_IN = 12.0;
+    // Paso 3: giro a la derecha.
     private static final double TURN1_RIGHT_DEG = 90.0;
-    // Paso 3: regresa a 0° (mirando como arrancó).
-    // Paso 4: diagonal hacia adelante y a la izquierda.
+    // Paso 4: regresa a 0° (mirando como arrancó).
+    // Paso 5: diagonal hacia adelante y a la izquierda.
     private static final double DIAG2_FORWARD_IN = 24.0;
     private static final double DIAG2_LEFT_IN = 24.0;
-    // Paso 5: giro final (true = por la derecha, false = por la izquierda).
+    // Paso 6: giro final (true = por la derecha, false = por la izquierda).
     private static final double TURN2_DEG = 180.0;
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
@@ -173,17 +175,21 @@ public class AutoPinpointBase extends LinearOpMode {
             double x1 = DIAG1_FORWARD_IN;
             double y1 = -DIAG1_RIGHT_IN;                 // derecha = Y negativa
             driveTo(x1, y1, 0.0, "1. Diagonal adelante-derecha");
-            driveTo(x1, y1, -TURN1_RIGHT_DEG, "2. Giro a la derecha");   // derecha = ángulo negativo
-            driveTo(x1, y1, 0.0, "3. Regresa a 0°");
+
+            x1 += FORWARD1_IN;
+            driveTo(x1, y1, 0.0, "2. Adelante");
+
+            driveTo(x1, y1, -TURN1_RIGHT_DEG, "3. Giro a la derecha");   // derecha = ángulo negativo
+            driveTo(x1, y1, 0.0, "4. Regresa a 0°");
 
             double x2 = x1 + DIAG2_FORWARD_IN;
             double y2 = y1 + DIAG2_LEFT_IN;              // izquierda = Y positiva
-            driveTo(x2, y2, 0.0, "4. Diagonal adelante-izquierda");
+            driveTo(x2, y2, 0.0, "5. Diagonal adelante-izquierda");
 
             // Para que gire 180° por el lado elegido (y no por el más corto, que en 180 es al azar),
             // se apunta un poquito antes de 180.
             double finalHeading = TURN2_TO_THE_RIGHT ? -(TURN2_DEG - 1.0) : (TURN2_DEG - 1.0);
-            driveTo(x2, y2, finalHeading, "5. Giro final");
+            driveTo(x2, y2, finalHeading, "6. Giro final");
         }
 
         stopDrive();
