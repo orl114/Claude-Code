@@ -12,6 +12,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 
 import java.util.List;
 
@@ -50,13 +51,24 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double TURN2_DEG = 180.0;
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
-    // ===== Control del movimiento =====
-    private static final double DRIVE_KP = 0.05;        // potencia por pulgada de error
+    // ===== Control del movimiento: PID con el Pinpoint =====
+    // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
+    // D frena antes de llegar usando la velocidad real que mide el Pinpoint (no se pasa).
+    // KS es un empujón mínimo para que el robot no se quede atorado a unos centímetros.
+    private static final double DRIVE_KP = 0.06;          // potencia por pulgada de error
+    private static final double DRIVE_KI = 0.02;          // potencia por pulgada·segundo acumulada
+    private static final double DRIVE_KD = 0.008;         // frenado por pulgada/segundo de velocidad
+    private static final double DRIVE_KS = 0.06;
     private static final double DRIVE_MAX_POWER = 0.6;
-    private static final double DRIVE_MIN_POWER = 0.12; // para vencer la fricción al final
-    private static final double TURN_KP = 0.02;         // potencia por grado de error
+    private static final double DRIVE_I_ZONE_IN = 6.0;    // la I solo acumula ya cerca del objetivo
+    private static final double DRIVE_I_MAX_POWER = 0.15;
+    private static final double TURN_KP = 0.015;          // potencia por grado de error
+    private static final double TURN_KI = 0.01;           // potencia por grado·segundo acumulado
+    private static final double TURN_KD = 0.0015;         // frenado por grado/segundo de giro
+    private static final double TURN_KS = 0.06;
     private static final double TURN_MAX_POWER = 0.5;
-    private static final double TURN_MIN_POWER = 0.10;
+    private static final double TURN_I_ZONE_DEG = 15.0;
+    private static final double TURN_I_MAX_POWER = 0.10;
     private static final double POS_TOLERANCE_IN = 1.0;
     private static final double HEADING_TOLERANCE_DEG = 2.0;
     private static final double SETTLE_S = 0.15;        // tiempo dentro de tolerancia para dar el paso por bueno
@@ -224,27 +236,32 @@ public class AutoPinpointBase extends LinearOpMode {
 
     /**
      * Lleva el robot a (x, y) con el ángulo heading (antihorario positivo; derecha = negativo),
-     * todo medido desde donde arrancó. Se mueve y gira a la vez, y termina cuando lleva
-     * SETTLE_S dentro de la tolerancia o cuando se acaba STEP_TIMEOUT_S.
+     * todo medido desde donde arrancó, con un PID para la posición y otro para el ángulo. Se
+     * mueve y gira a la vez, y termina cuando lleva SETTLE_S dentro de la tolerancia o cuando se
+     * acaba STEP_TIMEOUT_S.
      */
     private void driveTo(double targetX, double targetY, double targetHeading, String label) {
         ElapsedTime stepTimer = new ElapsedTime();
         ElapsedTime settleTimer = new ElapsedTime();
+        ElapsedTime loopTimer = new ElapsedTime();
         boolean settling = false;
+        double integralX = 0.0, integralY = 0.0, integralH = 0.0;
 
         while (opModeIsActive() && stepTimer.seconds() < STEP_TIMEOUT_S) {
+            double dt = Math.max(loopTimer.seconds(), 1e-3);
+            loopTimer.reset();
+
             pinpoint.update();
             Pose2D pose = pinpoint.getPosition();
             double x = pose.getX(DistanceUnit.INCH);
             double y = pose.getY(DistanceUnit.INCH);
             double heading = pose.getHeading(AngleUnit.DEGREES);
+            double velX = pinpoint.getVelX(DistanceUnit.INCH);
+            double velY = pinpoint.getVelY(DistanceUnit.INCH);
+            double velH = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES);
 
-            // Error en la cancha, pasado a la vista del robot.
             double ex = targetX - x;
             double ey = targetY - y;
-            double h = Math.toRadians(heading);
-            double forwardErr = ex * Math.cos(h) + ey * Math.sin(h);
-            double leftErr = -ex * Math.sin(h) + ey * Math.cos(h);
             double distErr = Math.hypot(ex, ey);
             double headingErr = AngleUnit.normalizeDegrees(targetHeading - heading);
 
@@ -262,23 +279,61 @@ public class AutoPinpointBase extends LinearOpMode {
                 settling = false;
             }
 
-            // Traslación: proporcional a la distancia, con tope y con un mínimo para no quedarse
-            // corto por la fricción. Se reparte entre adelante y lado según la dirección del error.
-            double forward = 0.0, right = 0.0;
+            // ----- PID de posición (en ejes de la cancha) -----
+            if (distErr < DRIVE_I_ZONE_IN) {
+                integralX += ex * dt;
+                integralY += ey * dt;
+            } else {
+                integralX = 0.0;
+                integralY = 0.0;
+            }
+            double iMax = DRIVE_I_MAX_POWER / DRIVE_KI;
+            integralX = Math.max(-iMax, Math.min(iMax, integralX));
+            integralY = Math.max(-iMax, Math.min(iMax, integralY));
+
+            double outX = DRIVE_KP * ex + DRIVE_KI * integralX - DRIVE_KD * velX;
+            double outY = DRIVE_KP * ey + DRIVE_KI * integralY - DRIVE_KD * velY;
             if (!posOk) {
-                double speed = Math.max(DRIVE_MIN_POWER, Math.min(DRIVE_MAX_POWER, DRIVE_KP * distErr));
-                forward = speed * forwardErr / distErr;
-                right = -speed * leftErr / distErr;
+                // Empujón mínimo en la dirección del objetivo, para no quedarse corto.
+                outX += DRIVE_KS * ex / distErr;
+                outY += DRIVE_KS * ey / distErr;
+            }
+            double outMag = Math.hypot(outX, outY);
+            if (outMag > DRIVE_MAX_POWER) {
+                outX *= DRIVE_MAX_POWER / outMag;
+                outY *= DRIVE_MAX_POWER / outMag;
             }
 
-            // Giro: si el objetivo está a la izquierda (error positivo) hay que girar a la izquierda.
-            double turnCW = 0.0;
+            // De la cancha a la vista del robot.
+            double h = Math.toRadians(heading);
+            double forward = outX * Math.cos(h) + outY * Math.sin(h);
+            double left = -outX * Math.sin(h) + outY * Math.cos(h);
+
+            // ----- PID de ángulo -----
+            if (Math.abs(headingErr) < TURN_I_ZONE_DEG) {
+                integralH += headingErr * dt;
+            } else {
+                integralH = 0.0;
+            }
+            double ihMax = TURN_I_MAX_POWER / TURN_KI;
+            integralH = Math.max(-ihMax, Math.min(ihMax, integralH));
+
+            double turnCCW = TURN_KP * headingErr + TURN_KI * integralH - TURN_KD * velH;
             if (!headOk) {
-                double turn = Math.max(TURN_MIN_POWER, Math.min(TURN_MAX_POWER, TURN_KP * Math.abs(headingErr)));
-                turnCW = -Math.signum(headingErr) * turn;
+                turnCCW += Math.signum(headingErr) * TURN_KS;
+            }
+            turnCCW = Math.max(-TURN_MAX_POWER, Math.min(TURN_MAX_POWER, turnCCW));
+
+            // Dentro de la tolerancia, sin potencia en ese eje (para que se asiente).
+            if (posOk) {
+                forward = 0.0;
+                left = 0.0;
+            }
+            if (headOk) {
+                turnCCW = 0.0;
             }
 
-            chassis.driveRobotCentric(forward, right, turnCW);
+            chassis.driveRobotCentric(forward, -left, -turnCCW);
 
             telemetry.addData("Paso", label);
             telemetry.addData("Objetivo X / Y / ángulo", "%.1f\" / %.1f\" / %.0f°", targetX, targetY, targetHeading);
