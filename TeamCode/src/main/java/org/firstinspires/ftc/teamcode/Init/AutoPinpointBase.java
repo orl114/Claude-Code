@@ -95,14 +95,23 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double MAX_INTEGRAL_POWER = 0.25;
     private static final double SHOOTER_RPM_FILTER = 0.4;
 
-    private Chassis chassis;
+    // Motores del chasis, manejados aquí mismo (no depende de Chassis.java).
+    private DcMotorEx rightFront, rightRear, leftFront, leftRear;
     private GoBildaPinpointDriver pinpoint;
     private DcMotorEx shooter;
     private VoltageSensor battery;
 
     @Override
     public void runOpMode() {
-        chassis = new Chassis(hardwareMap, telemetry, this);
+        rightFront = hardwareMap.get(DcMotorEx.class, "FR");
+        rightRear = hardwareMap.get(DcMotorEx.class, "BR");
+        leftFront = hardwareMap.get(DcMotorEx.class, "FL");
+        leftRear = hardwareMap.get(DcMotorEx.class, "BL");
+        for (DcMotorEx m : new DcMotorEx[]{rightFront, rightRear, leftFront, leftRear}) {
+            m.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE); // frena al llegar a cada punto
+        }
         Robot robot = new Robot(hardwareMap, telemetry);
 
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
@@ -177,7 +186,7 @@ public class AutoPinpointBase extends LinearOpMode {
             driveTo(x2, y2, finalHeading, "5. Giro final");
         }
 
-        chassis.stopChassis();
+        stopDrive();
         shooter.setPower(0.0);
         robot.mI1.setPower(0.0);
         robot.mI2.setPower(0.0);
@@ -333,7 +342,7 @@ public class AutoPinpointBase extends LinearOpMode {
                 turnCCW = 0.0;
             }
 
-            chassis.driveRobotCentric(forward, -left, -turnCCW);
+            drive(forward, -left, -turnCCW);
 
             telemetry.addData("Paso", label);
             telemetry.addData("Objetivo X / Y / ángulo", "%.1f\" / %.1f\" / %.0f°", targetX, targetY, targetHeading);
@@ -342,8 +351,34 @@ public class AutoPinpointBase extends LinearOpMode {
             telemetry.update();
         }
 
-        chassis.stopChassis();
+        stopDrive();
         sleep(150); // pausa corta entre pasos para que el robot se asiente
+    }
+
+    /**
+     * Mueve el chasis respecto al robot, sin zona muerta.
+     * forward + = adelante, right + = de lado a la derecha, turnCW + = girar a la derecha.
+     * Mismas direcciones de motores que el TeleOp (Chassis.move2). Si alguna potencia pasa de 1,
+     * se reducen todas en proporción.
+     */
+    private void drive(double forward, double right, double turnCW) {
+        double rf = forward - right - turnCW;
+        double rr = forward + right - turnCW;
+        double lf = -forward - right - turnCW;
+        double lr = -forward + right - turnCW;
+        double max = Math.max(1.0, Math.max(Math.max(Math.abs(rf), Math.abs(rr)),
+                Math.max(Math.abs(lf), Math.abs(lr))));
+        rightFront.setPower(rf / max);
+        rightRear.setPower(rr / max);
+        leftFront.setPower(lf / max);
+        leftRear.setPower(lr / max);
+    }
+
+    private void stopDrive() {
+        rightFront.setPower(0.0);
+        rightRear.setPower(0.0);
+        leftFront.setPower(0.0);
+        leftRear.setPower(0.0);
     }
 
     private void addPoseTelemetry() {
