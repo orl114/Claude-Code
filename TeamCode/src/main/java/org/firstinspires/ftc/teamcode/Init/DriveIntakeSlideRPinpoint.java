@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.Init;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -76,10 +75,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // =====================================================================
     // LIMELIGHT (corrige los pequeños errores de la odometría)
     // =====================================================================
-    // La cámara va en la torreta. Cuando ve la etiqueta de la Hive, mide cuántos grados está
+    // La cámara va en la torreta. Cuando ve el tag de la Hive, mide cuántos grados está
     // corrido el objetivo y aprende poco a poco una corrección que se suma al apuntado.
-    private static final int LL_PIPELINE = 0;            // pipeline de AprilTags
-    private static final int[] HIVE_TAG_IDS = {20, 24};  // etiquetas de las Hives (no las del obelisco)
+    // Pipelines 0, 1 y 2 (ya configurados en la cámara). Si no ve el tag, cambia al siguiente.
+    private static final int LL_PIPELINE_COUNT = 3;
+    private static final double LL_SWITCH_S = 0.3;       // tiempo sin ver el tag antes de cambiar
     private static final double LL_GAIN = 0.10;          // qué tanto aprende de cada imagen
     private static final double LL_GATE_DEG = 15.0;      // si el error es mayor, no le cree
     private static final double LL_MAX_CORRECTION_DEG = 10.0;
@@ -221,7 +221,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         }
         Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
         if (limelight != null) {
-            limelight.pipelineSwitch(LL_PIPELINE);
+            limelight.pipelineSwitch(0);
             limelight.setPollRateHz(100);
             limelight.start();
             telemetry.addLine("Limelight ENCONTRADA (corrige la odometría)");
@@ -265,13 +265,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         // para comparar cada imagen con lo que pasaba cuando se tomó, no con lo de ahora.
         double llCorrection = 0.0;
         double llLastError = Double.NaN;
-        String llStatus = limelight == null ? "sin cámara" : "buscando etiqueta";
+        String llStatus = limelight == null ? "sin cámara" : "buscando el tag";
         double[] histTime = new double[HISTORY_SIZE];
         double[] histTurret = new double[HISTORY_SIZE];
         double[] histOdomTarget = new double[HISTORY_SIZE];
         int histCount = 0;
         int histHead = 0;
         ElapsedTime clock = new ElapsedTime();
+        int llPipeline = 0;
+        ElapsedTime llSearchTimer = new ElapsedTime();
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime startTimer = new ElapsedTime();
 
@@ -328,12 +330,21 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             histHead = (histHead + 1) % HISTORY_SIZE;
             histCount = Math.min(histCount + 1, HISTORY_SIZE);
 
-            // ---- Limelight: aprende la corrección cuando ve la etiqueta de la Hive ----
+            // ---- Limelight: aprende la corrección cuando ve el tag ----
+            // Si no ve el tag un rato, pasa al siguiente pipeline (0 -> 1 -> 2 -> 0...).
             if (limelight != null && pinpoint != null) {
                 LLResult result = limelight.getLatestResult();
-                if (result == null || !result.isValid() || result.getStaleness() > 200) {
-                    llStatus = "no ve la etiqueta";
+                boolean seen = result != null && result.isValid() && result.getStaleness() <= 200
+                        && result.getPipelineIndex() == llPipeline;
+                if (!seen) {
+                    llStatus = "no ve el tag (pipeline " + llPipeline + ")";
+                    if (llSearchTimer.seconds() > LL_SWITCH_S) {
+                        llPipeline = (llPipeline + 1) % LL_PIPELINE_COUNT;
+                        limelight.pipelineSwitch(llPipeline);
+                        llSearchTimer.reset();
+                    }
                 } else {
+                    llSearchTimer.reset();
                     // Momento en que se tomó la imagen.
                     double ageS = (result.getStaleness() + result.getCaptureLatency()
                             + result.getTargetingLatency()) / 1000.0;
@@ -353,37 +364,20 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     } else {
                         double turretAtImage = histTurret[idx];
                         double odomAtImage = histOdomTarget[idx];
-                        // Dónde debería verse la Hive en la imagen si la corrección actual fuera exacta.
-                        double expectedTx = turretSign * (turretAtImage - (odomAtImage + llCorrection));
-                        double tx = Double.NaN;
-                        List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
-                        if (tags != null) {
-                            for (LLResultTypes.FiducialResult tag : tags) {
-                                if (!isHiveTag(tag.getFiducialId())) continue;
-                                double x = tag.getTargetXDegrees();
-                                if (Double.isNaN(tx) || Math.abs(x - expectedTx) < Math.abs(tx - expectedTx)) {
-                                    tx = x;
-                                }
-                            }
-                        }
-                        if (Double.isNaN(tx)) {
-                            llStatus = "no ve la etiqueta de la Hive";
+                        // Dirección real de la Hive (en grados de torreta) y error de la odometría.
+                        double realTarget = turretAtImage - turretSign * result.getTx();
+                        double odomError = AngleUnit.normalizeDegrees(realTarget - odomAtImage);
+                        llLastError = odomError;
+                        boolean steady = Math.abs(chassisTurnDps) < LL_MAX_CHASSIS_TURN_DPS
+                                && Math.abs(turretRate) < LL_MAX_TURRET_DPS;
+                        if (Math.abs(odomError) > LL_GATE_DEG) {
+                            llStatus = String.format("error muy grande (%.1f°), ignorado", odomError);
+                        } else if (!steady) {
+                            llStatus = "ve el tag (esperando que se calme)";
                         } else {
-                            // Dirección real de la Hive (en grados de torreta) y error de la odometría.
-                            double realTarget = turretAtImage - turretSign * tx;
-                            double odomError = AngleUnit.normalizeDegrees(realTarget - odomAtImage);
-                            llLastError = odomError;
-                            boolean steady = Math.abs(chassisTurnDps) < LL_MAX_CHASSIS_TURN_DPS
-                                    && Math.abs(turretRate) < LL_MAX_TURRET_DPS;
-                            if (Math.abs(odomError) > LL_GATE_DEG) {
-                                llStatus = String.format("error muy grande (%.1f°), ignorado", odomError);
-                            } else if (!steady) {
-                                llStatus = "ve la Hive (esperando que se calme)";
-                            } else {
-                                llCorrection += LL_GAIN * (odomError - llCorrection);
-                                llCorrection = clamp(llCorrection, LL_MAX_CORRECTION_DEG);
-                                llStatus = "CORRIGIENDO";
-                            }
+                            llCorrection += LL_GAIN * (odomError - llCorrection);
+                            llCorrection = clamp(llCorrection, LL_MAX_CORRECTION_DEG);
+                            llStatus = "CORRIGIENDO (pipeline " + llPipeline + ")";
                         }
                     }
                 }
@@ -707,13 +701,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             case 3: return burstBoostFraction;
             default: return 0.0;
         }
-    }
-
-    private static boolean isHiveTag(int id) {
-        for (int t : HIVE_TAG_IDS) {
-            if (t == id) return true;
-        }
-        return false;
     }
 
     private static double clamp(double value, double maxAbs) {
