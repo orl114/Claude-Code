@@ -541,12 +541,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             if (telemetryTimer.milliseconds() > 100) {
                 // Listo si está en o por encima del objetivo (durante el boost va más arriba a propósito)
                 boolean rpmEnRango = targetRPM > 0 && currentRPM >= targetRPM - RPM_TOLERANCE;
+                // Para armar la tabla de RPM por distancia: anota estos dos números cuando el tiro
+                // entre bien. La distancia es del centro del robot a la Hive, por el piso.
+                double distToHiveIn = Math.hypot(GOAL_X_IN - odomX, GOAL_Y_IN - odomY);
+                telemetry.addData("DISTANCIA A LA HIVE / RPM", "%.2f m  /  %.0f RPM",
+                        distToHiveIn * 0.0254, targetRPM);
                 telemetry.addData("Torreta", turretMode);
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", turretAngle, turretTarget);
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
-                telemetry.addData("Distancia a la Hive", "%.0f\"",
-                        Math.hypot(GOAL_X_IN - odomX, GOAL_Y_IN - odomY));
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Objetivo efectivo", "%.0f RPM%s", effTarget, burstActive ? " (BOOST ráfaga)" : "");
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
