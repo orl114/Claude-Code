@@ -1,6 +1,9 @@
 package org.firstinspires.ftc.teamcode.Init;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -12,12 +15,14 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 
 import java.util.List;
 
 /**
  * TeleOp principal: chasis field-centric, torreta que apunta a la Hive con la odometría
- * (goBILDA Pinpoint, sin cámara), shooter con PID y ráfagas, e intake de dos motores.
+ * (goBILDA Pinpoint) y la Limelight corrigiendo sus pequeños errores, shooter con PID y
+ * ráfagas, e intake de dos motores.
  *
  * Antes de dar INIT: torreta apuntando AL FRENTE (ahí se pone su cero).
  * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
@@ -63,9 +68,24 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // true = con potencia positiva la torreta gira a la DERECHA (horario visto desde arriba).
     // Si apunta al lado contrario, se invierte en vivo con dpad arriba (gamepad 2).
     private static final boolean TURRET_POSITIVE_IS_CLOCKWISE = true;
-    // Los cables aguantan ~340° por lado desde el frente.
-    private static final double AIM_LIMIT_DEG = 300.0;  // hasta dónde apunta sola
-    private static final double MAX_ANGLE_DEG = 330.0;  // corte de potencia (seguridad)
+    // La torreta gira 180° hacia cada lado desde el frente. Si la Hive queda justo detrás
+    // (entre AIM_LIMIT y 180°), la torreta espera en el tope de su lado.
+    private static final double AIM_LIMIT_DEG = 170.0;  // hasta dónde apunta sola
+    private static final double MAX_ANGLE_DEG = 178.0;  // corte de potencia (seguridad)
+
+    // =====================================================================
+    // LIMELIGHT (corrige los pequeños errores de la odometría)
+    // =====================================================================
+    // La cámara va en la torreta. Cuando ve la etiqueta de la Hive, mide cuántos grados está
+    // corrido el objetivo y aprende poco a poco una corrección que se suma al apuntado.
+    private static final int LL_PIPELINE = 0;            // pipeline de AprilTags
+    private static final int[] HIVE_TAG_IDS = {20, 24};  // etiquetas de las Hives (no las del obelisco)
+    private static final double LL_GAIN = 0.10;          // qué tanto aprende de cada imagen
+    private static final double LL_GATE_DEG = 15.0;      // si el error es mayor, no le cree
+    private static final double LL_MAX_CORRECTION_DEG = 10.0;
+    private static final double LL_MAX_CHASSIS_TURN_DPS = 60.0;  // solo aprende si el robot gira lento
+    private static final double LL_MAX_TURRET_DPS = 120.0;       // y la torreta no va rápida
+    private static final int HISTORY_SIZE = 64;          // vueltas guardadas para compensar el retraso
 
     private static final double TURRET_KP = 0.010;  // potencia por grado de error
     private static final double TURRET_KF = 0.0007; // potencia por °/s que debe girar (~1 / vel. máxima)
@@ -199,6 +219,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             telemetry.addLine("!! Odometría NO ENCONTRADA: agrega el goBILDA Pinpoint a la configuración.");
             telemetry.addLine("   Sin ella la torreta solo se mueve a mano.");
         }
+        Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
+        if (limelight != null) {
+            limelight.pipelineSwitch(LL_PIPELINE);
+            limelight.setPollRateHz(100);
+            limelight.start();
+            telemetry.addLine("Limelight ENCONTRADA (corrige la odometría)");
+        } else {
+            telemetry.addLine("!! Limelight NO ENCONTRADA (nombre \"limelight\"): se apunta solo con odometría.");
+        }
         telemetry.addLine("Torreta AL FRENTE. Robot en su marca viendo la Hive. Luego START.");
         telemetry.update();
 
@@ -231,6 +260,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         double targetRate = 0.0;
         double turretRate = 0.0;
         double turretTarget = 0.0;
+
+        // Corrección de la Limelight e historial (tiempo, ángulo de torreta, objetivo de odometría)
+        // para comparar cada imagen con lo que pasaba cuando se tomó, no con lo de ahora.
+        double llCorrection = 0.0;
+        double llLastError = Double.NaN;
+        String llStatus = limelight == null ? "sin cámara" : "buscando etiqueta";
+        double[] histTime = new double[HISTORY_SIZE];
+        double[] histTurret = new double[HISTORY_SIZE];
+        double[] histOdomTarget = new double[HISTORY_SIZE];
+        int histCount = 0;
+        int histHead = 0;
+        ElapsedTime clock = new ElapsedTime();
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime startTimer = new ElapsedTime();
 
@@ -256,6 +297,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 odomY = pose.getY(DistanceUnit.INCH);
                 headingDeg = pose.getHeading(AngleUnit.DEGREES);
             }
+            double chassisTurnDps = pinpoint != null
+                    ? pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES) : 0.0;
 
             // =========================================================
             // 2. TORRETA (apunta a la Hive con la odometría)
@@ -264,11 +307,87 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             if (dpadUp && !lastDpadUp) {
                 turretSign = -turretSign;
                 haveLastTarget = false; // el objetivo cambia de lado: no medir un "salto" como velocidad
+                llCorrection = 0.0;     // la corrección aprendida era para el otro sentido
+                histCount = 0;
             }
             lastDpadUp = dpadUp;
 
             double turretAngle = turret.getCurrentPosition() / TICKS_PER_DEGREE;
             turretRate += 0.3 * (turret.getVelocity() / TICKS_PER_DEGREE - turretRate);
+
+            // Dirección a la Hive según la odometría (sin corrección), en grados de torreta.
+            double odomTarget = 0.0;
+            if (pinpoint != null) {
+                double bearing = Math.toDegrees(Math.atan2(GOAL_Y_IN - odomY, GOAL_X_IN - odomX));
+                odomTarget = turretSign * AngleUnit.normalizeDegrees(bearing - headingDeg);
+            }
+            double now = clock.seconds();
+            histTime[histHead] = now;
+            histTurret[histHead] = turretAngle;
+            histOdomTarget[histHead] = odomTarget;
+            histHead = (histHead + 1) % HISTORY_SIZE;
+            histCount = Math.min(histCount + 1, HISTORY_SIZE);
+
+            // ---- Limelight: aprende la corrección cuando ve la etiqueta de la Hive ----
+            if (limelight != null && pinpoint != null) {
+                LLResult result = limelight.getLatestResult();
+                if (result == null || !result.isValid() || result.getStaleness() > 200) {
+                    llStatus = "no ve la etiqueta";
+                } else {
+                    // Momento en que se tomó la imagen.
+                    double ageS = (result.getStaleness() + result.getCaptureLatency()
+                            + result.getTargetingLatency()) / 1000.0;
+                    double imageTime = now - ageS;
+                    int idx = -1;
+                    double bestDt = Double.MAX_VALUE;
+                    for (int i = 0; i < histCount; i++) {
+                        int j = (histHead - 1 - i + HISTORY_SIZE) % HISTORY_SIZE;
+                        double d = Math.abs(histTime[j] - imageTime);
+                        if (d < bestDt) {
+                            bestDt = d;
+                            idx = j;
+                        }
+                    }
+                    if (idx < 0 || bestDt > 0.1) {
+                        llStatus = "imagen muy vieja";
+                    } else {
+                        double turretAtImage = histTurret[idx];
+                        double odomAtImage = histOdomTarget[idx];
+                        // Dónde debería verse la Hive en la imagen si la corrección actual fuera exacta.
+                        double expectedTx = turretSign * (turretAtImage - (odomAtImage + llCorrection));
+                        double tx = Double.NaN;
+                        List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+                        if (tags != null) {
+                            for (LLResultTypes.FiducialResult tag : tags) {
+                                if (!isHiveTag(tag.getFiducialId())) continue;
+                                double x = tag.getTargetXDegrees();
+                                if (Double.isNaN(tx) || Math.abs(x - expectedTx) < Math.abs(tx - expectedTx)) {
+                                    tx = x;
+                                }
+                            }
+                        }
+                        if (Double.isNaN(tx)) {
+                            llStatus = "no ve la etiqueta de la Hive";
+                        } else {
+                            // Dirección real de la Hive (en grados de torreta) y error de la odometría.
+                            double realTarget = turretAtImage - turretSign * tx;
+                            double odomError = AngleUnit.normalizeDegrees(realTarget - odomAtImage);
+                            llLastError = odomError;
+                            boolean steady = Math.abs(chassisTurnDps) < LL_MAX_CHASSIS_TURN_DPS
+                                    && Math.abs(turretRate) < LL_MAX_TURRET_DPS;
+                            if (Math.abs(odomError) > LL_GATE_DEG) {
+                                llStatus = String.format("error muy grande (%.1f°), ignorado", odomError);
+                            } else if (!steady) {
+                                llStatus = "ve la Hive (esperando que se calme)";
+                            } else {
+                                llCorrection += LL_GAIN * (odomError - llCorrection);
+                                llCorrection = clamp(llCorrection, LL_MAX_CORRECTION_DEG);
+                                llStatus = "CORRIGIENDO";
+                            }
+                        }
+                    }
+                }
+            }
 
             String turretMode;
             double turretPower;
@@ -286,10 +405,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 turretPower = 0.0;
             } else {
                 turretMode = "APUNTANDO";
-                // Dirección a la Hive respecto al frente del robot (antihorario positivo), pasada
-                // a la convención de la torreta.
-                double bearing = Math.toDegrees(Math.atan2(GOAL_Y_IN - odomY, GOAL_X_IN - odomX));
-                double rawTarget = turretSign * AngleUnit.normalizeDegrees(bearing - headingDeg);
+                // Dirección a la Hive según la odometría, más la corrección de la Limelight.
+                double rawTarget = odomTarget + llCorrection;
 
                 // Qué tan rápido cambia ese ángulo (al girar o desplazarse el robot), para que la
                 // torreta lo acompañe al mismo tiempo en vez de ir detrás.
@@ -312,12 +429,19 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         best = c;
                     }
                 }
+                double feedRate = targetRate;
+                if (Double.isNaN(best)) {
+                    // La Hive quedó detrás, fuera del alcance: espera en el tope del lado donde está.
+                    turretMode = "HIVE DETRÁS (fuera de alcance)";
+                    best = (turretAngle >= 0 ? 1.0 : -1.0) * AIM_LIMIT_DEG;
+                    feedRate = 0.0;
+                }
                 turretTarget = best;
 
                 double error = turretTarget - turretAngle;
                 boolean inDeadzone = Math.abs(error) <= DEADZONE_DEG;
-                double velocityTerm = clamp(TURRET_KD * (targetRate - turretRate), MAX_VELOCITY_TERM);
-                turretPower = (inDeadzone ? 0.0 : TURRET_KP * error) + TURRET_KF * targetRate + velocityTerm;
+                double velocityTerm = clamp(TURRET_KD * (feedRate - turretRate), MAX_VELOCITY_TERM);
+                turretPower = (inDeadzone ? 0.0 : TURRET_KP * error) + TURRET_KF * feedRate + velocityTerm;
                 if (!inDeadzone && Math.abs(turretPower) < MIN_TURRET_POWER && Math.abs(turretRate) < 5.0) {
                     turretPower = Math.signum(error) * MIN_TURRET_POWER;
                 }
@@ -503,6 +627,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 // Recalibra el frente: SOLO con el robot viendo hacia donde arrancó.
                 pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, odomX, odomY, AngleUnit.DEGREES, 0));
                 headingDeg = 0.0;
+                llCorrection = 0.0; // la odometría quedó recalibrada: se vuelve a aprender
+                histCount = 0;
             }
             double hRad = Math.toRadians(headingDeg);
             double fieldFwd = -gamepad1.left_stick_y * driveScale;  // adelante del campo
@@ -548,6 +674,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         distToHiveIn * 0.0254, targetRPM);
                 telemetry.addData("Torreta", turretMode);
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", turretAngle, turretTarget);
+                telemetry.addData("Limelight", llStatus);
+                telemetry.addData("Corrección Limelight / último error", "%.1f° / %s", llCorrection,
+                        Double.isNaN(llLastError) ? "-" : String.format("%.1f°", llLastError));
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
@@ -578,6 +707,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             case 3: return burstBoostFraction;
             default: return 0.0;
         }
+    }
+
+    private static boolean isHiveTag(int id) {
+        for (int t : HIVE_TAG_IDS) {
+            if (t == id) return true;
+        }
+        return false;
     }
 
     private static double clamp(double value, double maxAbs) {
