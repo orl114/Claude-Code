@@ -44,8 +44,8 @@ public class AutoPinpointBase extends LinearOpMode {
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 0: un poco hacia adelante.
     private static final double P0_X = 8.0,   P0_Y = 0.0;
-    // Punto 1: diagonal adelante-derecha.
-    private static final double P1_X = 44.0,  P1_Y = -42.0;
+    // Punto 1: diagonal adelante-derecha (antes 44 / -42: se pasaba por poco).
+    private static final double P1_X = 41.0,  P1_Y = -39.0;
     // Punto 2: adelante, recto. Aquí gira 90° a la derecha y regresa a 0°.
     private static final double P2_X = 84.0,  P2_Y = -42.0;
     private static final double TURN1_HEADING = -90.0;
@@ -345,6 +345,10 @@ public class AutoPinpointBase extends LinearOpMode {
             telemetry.addData("Paso", label);
             telemetry.addData("Objetivo X / Y / ángulo", "%.1f\" / %.1f\" / %.0f°", targetX, targetY, targetHeading);
             telemetry.addData("Error distancia / ángulo", "%.1f\" / %.1f°", distErr, headingErr);
+            // Potencia que recibe cada llanta: yendo recto, las 4 deben tener el mismo número
+            // (las izquierdas con signo contrario).
+            telemetry.addData("Potencia FL / FR", "%.2f / %.2f", leftFront.getPower(), rightFront.getPower());
+            telemetry.addData("Potencia BL / BR", "%.2f / %.2f", leftRear.getPower(), rightRear.getPower());
             addPoseTelemetry();
             telemetry.update();
         }
