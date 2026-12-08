@@ -22,8 +22,8 @@ import java.util.List;
  * 2. Con el Pinpoint: diagonal adelante-derecha, gira 90° a la derecha, regresa a 0°,
  *    diagonal adelante-izquierda y gira 180°.
  *
- * Las distancias y ángulos están en las constantes de abajo: ajústalas según lo que haga en cancha.
- * Todo se mide desde donde arranca el robot (X = hacia su frente, Y = hacia su izquierda).
+ * El recorrido son COORDENADAS del Pinpoint (puntos P0..P3 abajo), medidas desde donde arranca
+ * el robot (X = hacia su frente, Y = hacia su izquierda). Al terminar muestra su posición final.
  */
 @Autonomous(name = "Auto Base Pinpoint", group = "Auto")
 public class AutoPinpointBase extends LinearOpMode {
@@ -37,22 +37,21 @@ public class AutoPinpointBase extends LinearOpMode {
     // Si empuja las pelotas hacia afuera en vez de hacia el shooter, cámbiala a negativo.
     private static final double INTAKE_FEED_POWER = 0.8;
 
-    // ===== Recorrido (pulgadas y grados) =====
-    // Paso 0: un poco hacia adelante, recto, antes de la diagonal.
-    private static final double START_FORWARD_IN = 8.0;
-    // Paso 1: diagonal hacia adelante y a la derecha (antes 24 adelante / 30 derecha: le faltaba).
-    private static final double DIAG1_FORWARD_IN = 36.0;
-    private static final double DIAG1_RIGHT_IN = 42.0;
-    // Paso 2: hacia adelante, recto (antes 12: le faltaba muchísimo).
-    private static final double FORWARD1_IN = 40.0;
-    // Paso 3: giro a la derecha.
-    private static final double TURN1_RIGHT_DEG = 90.0;
-    // Paso 4: regresa a 0° (mirando como arrancó).
-    // Paso 5: diagonal hacia adelante y a la izquierda.
-    private static final double DIAG2_FORWARD_IN = 24.0;
-    private static final double DIAG2_LEFT_IN = 24.0;
-    // Paso 6: giro final (true = por la derecha, false = por la izquierda).
-    private static final double TURN2_DEG = 180.0;
+    // ===== Recorrido: COORDENADAS del Pinpoint (pulgadas y grados) =====
+    // El origen (0, 0) es donde arranca el robot. X = hacia su frente al arrancar,
+    // Y = hacia su IZQUIERDA (a la derecha la Y es negativa). Heading: 0° = como arrancó,
+    // negativo = girado a la derecha, positivo = a la izquierda.
+    // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
+    // Punto 0: un poco hacia adelante.
+    private static final double P0_X = 8.0,   P0_Y = 0.0;
+    // Punto 1: diagonal adelante-derecha.
+    private static final double P1_X = 44.0,  P1_Y = -42.0;
+    // Punto 2: adelante, recto. Aquí gira 90° a la derecha y regresa a 0°.
+    private static final double P2_X = 84.0,  P2_Y = -42.0;
+    private static final double TURN1_HEADING = -90.0;
+    // Punto 3: diagonal adelante-izquierda. Aquí hace el giro final.
+    private static final double P3_X = 108.0, P3_Y = -18.0;
+    // Giro final de 180° (true = por la derecha, false = por la izquierda).
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
     // ===== Control del movimiento: PID con el Pinpoint =====
@@ -174,27 +173,15 @@ public class AutoPinpointBase extends LinearOpMode {
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
-            double x0 = START_FORWARD_IN;
-            driveTo(x0, 0.0, 0.0, "0. Un poco adelante");
-
-            double x1 = x0 + DIAG1_FORWARD_IN;
-            double y1 = -DIAG1_RIGHT_IN;                 // derecha = Y negativa
-            driveTo(x1, y1, 0.0, "1. Diagonal adelante-derecha");
-
-            x1 += FORWARD1_IN;
-            driveTo(x1, y1, 0.0, "2. Adelante");
-
-            driveTo(x1, y1, -TURN1_RIGHT_DEG, "3. Giro a la derecha");   // derecha = ángulo negativo
-            driveTo(x1, y1, 0.0, "4. Regresa a 0°");
-
-            double x2 = x1 + DIAG2_FORWARD_IN;
-            double y2 = y1 + DIAG2_LEFT_IN;              // izquierda = Y positiva
-            driveTo(x2, y2, 0.0, "5. Diagonal adelante-izquierda");
-
+            driveTo(P0_X, P0_Y, 0.0, "0. Punto 0 (un poco adelante)");
+            driveTo(P1_X, P1_Y, 0.0, "1. Punto 1 (diagonal adelante-derecha)");
+            driveTo(P2_X, P2_Y, 0.0, "2. Punto 2 (adelante)");
+            driveTo(P2_X, P2_Y, TURN1_HEADING, "3. Giro a la derecha");
+            driveTo(P2_X, P2_Y, 0.0, "4. Regresa a 0°");
+            driveTo(P3_X, P3_Y, 0.0, "5. Punto 3 (diagonal adelante-izquierda)");
             // Para que gire 180° por el lado elegido (y no por el más corto, que en 180 es al azar),
-            // se apunta un poquito antes de 180.
-            double finalHeading = TURN2_TO_THE_RIGHT ? -(TURN2_DEG - 1.0) : (TURN2_DEG - 1.0);
-            driveTo(x2, y2, finalHeading, "6. Giro final");
+            // se apunta a 179°.
+            driveTo(P3_X, P3_Y, TURN2_TO_THE_RIGHT ? -179.0 : 179.0, "6. Giro final");
         }
 
         stopDrive();
