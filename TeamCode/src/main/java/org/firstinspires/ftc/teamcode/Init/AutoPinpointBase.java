@@ -53,7 +53,7 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double PUSH_FORWARD_IN = 10.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
     // Punto 3: diagonal adelante-izquierda. Aquí hace el giro final.
-    private static final double P3_X = 115.0, P3_Y = -10.0;   // antes 111 / -14: le faltaba diagonal
+    private static final double P3_X = 117.0, P3_Y = -8.0;    // diagonal final (antes 115 / -10)
     // Giro final de 180° (true = por la derecha, false = por la izquierda).
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
