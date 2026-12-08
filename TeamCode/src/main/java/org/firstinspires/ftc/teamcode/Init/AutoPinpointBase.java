@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Autónomo base:
- * 1. Shooter a 825 RPM durante 4 s; del segundo 2 al 4 el intake alimenta.
+ * 1. Shooter a 825 RPM durante 7 s; del segundo 2 al 6 el intake alimenta.
  * 2. Con el Pinpoint: diagonal adelante-derecha, gira 90° a la derecha, regresa a 0°,
  *    diagonal adelante-izquierda y gira 180°.
  *
@@ -30,9 +30,9 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
     private static final double SHOOT_RPM = 825.0;
-    private static final double SHOOT_TIME_S = 4.0;
+    private static final double SHOOT_TIME_S = 7.0;
     private static final double INTAKE_START_S = 2.0;   // el intake entra en este segundo...
-    private static final double INTAKE_TIME_S = 2.0;    // ...y alimenta durante este tiempo
+    private static final double INTAKE_TIME_S = 4.0;    // ...y alimenta durante este tiempo
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
     // Si empuja las pelotas hacia afuera en vez de hacia el shooter, cámbiala a negativo.
     private static final double INTAKE_FEED_POWER = 0.8;
@@ -43,14 +43,14 @@ public class AutoPinpointBase extends LinearOpMode {
     // negativo = girado a la derecha, positivo = a la izquierda.
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 0: un poco hacia adelante.
-    private static final double P0_X = 18.0,  P0_Y = 0.0;   // antes 8: avanzaba muy poco
-    // Punto 1: diagonal adelante-derecha (antes 44 / -42: se pasaba por poco).
-    private static final double P1_X = 51.0,  P1_Y = -39.0;
+    private static final double P0_X = 14.0,  P0_Y = 0.0;
+    // Punto 1: diagonal adelante-derecha.
+    private static final double P1_X = 44.0,  P1_Y = -35.0;
     // Punto 2: adelante, recto. Aquí gira 90° a la derecha y regresa a 0°.
-    private static final double P2_X = 94.0,  P2_Y = -42.0;
+    private static final double P2_X = 87.0,  P2_Y = -38.0;
     private static final double TURN1_HEADING = -90.0;
     // Punto 3: diagonal adelante-izquierda. Aquí hace el giro final.
-    private static final double P3_X = 118.0, P3_Y = -18.0;
+    private static final double P3_X = 111.0, P3_Y = -14.0;
     // Giro final de 180° (true = por la derecha, false = por la izquierda).
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
@@ -168,7 +168,7 @@ public class AutoPinpointBase extends LinearOpMode {
             }
         }
 
-        // ===== 1. Disparo: shooter 4 s, intake del segundo 2 al 4 =====
+        // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
         shootAndFeed(robot);
 
         // ===== 2. Recorrido con el Pinpoint =====
