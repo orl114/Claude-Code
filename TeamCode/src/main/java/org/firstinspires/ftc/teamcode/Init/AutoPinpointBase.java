@@ -38,11 +38,13 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double INTAKE_FEED_POWER = 0.8;
 
     // ===== Recorrido (pulgadas y grados) =====
-    // Paso 1: diagonal hacia adelante y a la derecha.
-    private static final double DIAG1_FORWARD_IN = 24.0;
-    private static final double DIAG1_RIGHT_IN = 30.0;   // antes 24: le faltaba un poco a la derecha
-    // Paso 2: hacia adelante (recto).
-    private static final double FORWARD1_IN = 12.0;
+    // Paso 0: un poco hacia adelante, recto, antes de la diagonal.
+    private static final double START_FORWARD_IN = 8.0;
+    // Paso 1: diagonal hacia adelante y a la derecha (antes 24 adelante / 30 derecha: le faltaba).
+    private static final double DIAG1_FORWARD_IN = 36.0;
+    private static final double DIAG1_RIGHT_IN = 42.0;
+    // Paso 2: hacia adelante, recto (antes 12: le faltaba muchísimo).
+    private static final double FORWARD1_IN = 40.0;
     // Paso 3: giro a la derecha.
     private static final double TURN1_RIGHT_DEG = 90.0;
     // Paso 4: regresa a 0° (mirando como arrancó).
@@ -74,7 +76,7 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double POS_TOLERANCE_IN = 1.0;
     private static final double HEADING_TOLERANCE_DEG = 2.0;
     private static final double SETTLE_S = 0.15;        // tiempo dentro de tolerancia para dar el paso por bueno
-    private static final double STEP_TIMEOUT_S = 4.0;   // si no llega en este tiempo, sigue con el siguiente
+    private static final double STEP_TIMEOUT_S = 5.0;   // si no llega en este tiempo, sigue con el siguiente
 
     // ===== Pinpoint (mismas medidas que en el TeleOp) =====
     private static final double X_POD_OFFSET_MM = 139.7;
@@ -172,7 +174,10 @@ public class AutoPinpointBase extends LinearOpMode {
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
-            double x1 = DIAG1_FORWARD_IN;
+            double x0 = START_FORWARD_IN;
+            driveTo(x0, 0.0, 0.0, "0. Un poco adelante");
+
+            double x1 = x0 + DIAG1_FORWARD_IN;
             double y1 = -DIAG1_RIGHT_IN;                 // derecha = Y negativa
             driveTo(x1, y1, 0.0, "1. Diagonal adelante-derecha");
 
