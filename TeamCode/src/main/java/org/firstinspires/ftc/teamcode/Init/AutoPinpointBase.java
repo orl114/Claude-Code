@@ -49,8 +49,11 @@ public class AutoPinpointBase extends LinearOpMode {
     // Punto 2: adelante, recto. Aquí gira 90° a la derecha y regresa a 0°.
     private static final double P2_X = 87.0,  P2_Y = -38.0;
     private static final double TURN1_HEADING = -90.0;
+    // Después del giro de 90°: avanza un poco y lento hacia donde ve, y luego retrocede al mismo lugar.
+    private static final double PUSH_FORWARD_IN = 10.0;
+    private static final double PUSH_MAX_POWER = 0.3;    // lento
     // Punto 3: diagonal adelante-izquierda. Aquí hace el giro final.
-    private static final double P3_X = 111.0, P3_Y = -14.0;
+    private static final double P3_X = 115.0, P3_Y = -10.0;   // antes 111 / -14: le faltaba diagonal
     // Giro final de 180° (true = por la derecha, false = por la izquierda).
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
@@ -101,6 +104,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Motores del chasis, manejados aquí mismo (no depende de Chassis.java).
     private DcMotorEx rightFront, rightRear, leftFront, leftRear;
     private GoBildaPinpointDriver pinpoint;
+    private double driveMaxPower = DRIVE_MAX_POWER;   // tope de potencia del paso actual
     private DcMotorEx shooter;
     private VoltageSensor battery;
 
@@ -177,6 +181,18 @@ public class AutoPinpointBase extends LinearOpMode {
             driveTo(P1_X, P1_Y, 0.0, "1. Punto 1 (diagonal adelante-derecha)");
             driveTo(P2_X, P2_Y, 0.0, "2. Punto 2 (adelante)");
             turnInPlace(TURN1_HEADING, "3. Giro a la derecha (en su eje)");
+
+            // Avanza un poco y lento hacia donde está viendo, y luego retrocede al mismo lugar.
+            pinpoint.update();
+            Pose2D here = pinpoint.getPosition();
+            double hx = here.getX(DistanceUnit.INCH);
+            double hy = here.getY(DistanceUnit.INCH);
+            double hRad = Math.toRadians(TURN1_HEADING);
+            driveMaxPower = PUSH_MAX_POWER;
+            driveTo(hx + PUSH_FORWARD_IN * Math.cos(hRad), hy + PUSH_FORWARD_IN * Math.sin(hRad),
+                    TURN1_HEADING, "3b. Adelante lento");
+            driveTo(hx, hy, TURN1_HEADING, "3c. Retrocede");
+            driveMaxPower = DRIVE_MAX_POWER;
             turnInPlace(0.0, "4. Regresa a 0° (en su eje)");
             driveTo(P3_X, P3_Y, 0.0, "5. Punto 3 (diagonal adelante-izquierda)");
             // Para que gire 180° por el lado elegido (y no por el más corto, que en 180 es al azar),
@@ -319,9 +335,9 @@ public class AutoPinpointBase extends LinearOpMode {
                 outY += DRIVE_KS * ey / distErr;
             }
             double outMag = Math.hypot(outX, outY);
-            if (outMag > DRIVE_MAX_POWER) {
-                outX *= DRIVE_MAX_POWER / outMag;
-                outY *= DRIVE_MAX_POWER / outMag;
+            if (outMag > driveMaxPower) {
+                outX *= driveMaxPower / outMag;
+                outY *= driveMaxPower / outMag;
             }
 
             // De la cancha a la vista del robot.
