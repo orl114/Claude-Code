@@ -176,12 +176,12 @@ public class AutoPinpointBase extends LinearOpMode {
             driveTo(P0_X, P0_Y, 0.0, "0. Punto 0 (un poco adelante)");
             driveTo(P1_X, P1_Y, 0.0, "1. Punto 1 (diagonal adelante-derecha)");
             driveTo(P2_X, P2_Y, 0.0, "2. Punto 2 (adelante)");
-            driveTo(P2_X, P2_Y, TURN1_HEADING, "3. Giro a la derecha");
-            driveTo(P2_X, P2_Y, 0.0, "4. Regresa a 0°");
+            turnInPlace(TURN1_HEADING, "3. Giro a la derecha (en su eje)");
+            turnInPlace(0.0, "4. Regresa a 0° (en su eje)");
             driveTo(P3_X, P3_Y, 0.0, "5. Punto 3 (diagonal adelante-izquierda)");
             // Para que gire 180° por el lado elegido (y no por el más corto, que en 180 es al azar),
             // se apunta a 179°.
-            driveTo(P3_X, P3_Y, TURN2_TO_THE_RIGHT ? -179.0 : 179.0, "6. Giro final");
+            turnInPlace(TURN2_TO_THE_RIGHT ? -179.0 : 179.0, "6. Giro final (en su eje)");
         }
 
         stopDrive();
@@ -248,6 +248,19 @@ public class AutoPinpointBase extends LinearOpMode {
      * acaba STEP_TIMEOUT_S.
      */
     private void driveTo(double targetX, double targetY, double targetHeading, String label) {
+        driveTo(targetX, targetY, targetHeading, label, false);
+    }
+
+    /**
+     * Gira en su propio eje hasta el ángulo heading, SIN corregir posición: las llantas solo
+     * giran, así el robot no avanza ni se va de lado al girar.
+     */
+    private void turnInPlace(double targetHeading, String label) {
+        driveTo(0.0, 0.0, targetHeading, label, true);
+    }
+
+    private void driveTo(double targetX, double targetY, double targetHeading, String label,
+                         boolean turnOnly) {
         ElapsedTime stepTimer = new ElapsedTime();
         ElapsedTime settleTimer = new ElapsedTime();
         ElapsedTime loopTimer = new ElapsedTime();
@@ -272,7 +285,7 @@ public class AutoPinpointBase extends LinearOpMode {
             double distErr = Math.hypot(ex, ey);
             double headingErr = AngleUnit.normalizeDegrees(targetHeading - heading);
 
-            boolean posOk = distErr <= POS_TOLERANCE_IN;
+            boolean posOk = turnOnly || distErr <= POS_TOLERANCE_IN;
             boolean headOk = Math.abs(headingErr) <= HEADING_TOLERANCE_DEG;
             if (posOk && headOk) {
                 if (!settling) {
@@ -343,8 +356,13 @@ public class AutoPinpointBase extends LinearOpMode {
             drive(forward, -left, -turnCCW);
 
             telemetry.addData("Paso", label);
-            telemetry.addData("Objetivo X / Y / ángulo", "%.1f\" / %.1f\" / %.0f°", targetX, targetY, targetHeading);
-            telemetry.addData("Error distancia / ángulo", "%.1f\" / %.1f°", distErr, headingErr);
+            if (turnOnly) {
+                telemetry.addData("Objetivo", "girar en su eje a %.0f°", targetHeading);
+                telemetry.addData("Error ángulo", "%.1f°", headingErr);
+            } else {
+                telemetry.addData("Objetivo X / Y / ángulo", "%.1f\" / %.1f\" / %.0f°", targetX, targetY, targetHeading);
+                telemetry.addData("Error distancia / ángulo", "%.1f\" / %.1f°", distErr, headingErr);
+            }
             // Potencia que recibe cada llanta: yendo recto, las 4 deben tener el mismo número
             // (las izquierdas con signo contrario).
             telemetry.addData("Potencia FL / FR", "%.2f / %.2f", leftFront.getPower(), rightFront.getPower());
