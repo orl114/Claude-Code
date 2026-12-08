@@ -43,14 +43,14 @@ public class AutoPinpointBase extends LinearOpMode {
     // negativo = girado a la derecha, positivo = a la izquierda.
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 0: un poco hacia adelante.
-    private static final double P0_X = 8.0,   P0_Y = 0.0;
+    private static final double P0_X = 18.0,  P0_Y = 0.0;   // antes 8: avanzaba muy poco
     // Punto 1: diagonal adelante-derecha (antes 44 / -42: se pasaba por poco).
-    private static final double P1_X = 41.0,  P1_Y = -39.0;
+    private static final double P1_X = 51.0,  P1_Y = -39.0;
     // Punto 2: adelante, recto. Aquí gira 90° a la derecha y regresa a 0°.
-    private static final double P2_X = 84.0,  P2_Y = -42.0;
+    private static final double P2_X = 94.0,  P2_Y = -42.0;
     private static final double TURN1_HEADING = -90.0;
     // Punto 3: diagonal adelante-izquierda. Aquí hace el giro final.
-    private static final double P3_X = 108.0, P3_Y = -18.0;
+    private static final double P3_X = 118.0, P3_Y = -18.0;
     // Giro final de 180° (true = por la derecha, false = por la izquierda).
     private static final boolean TURN2_TO_THE_RIGHT = true;
 
@@ -58,18 +58,18 @@ public class AutoPinpointBase extends LinearOpMode {
     // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
     // D frena antes de llegar usando la velocidad real que mide el Pinpoint (no se pasa).
     // KS es un empujón mínimo para que el robot no se quede atorado a unos centímetros.
-    private static final double DRIVE_KP = 0.06;          // potencia por pulgada de error
+    private static final double DRIVE_KP = 0.08;          // potencia por pulgada de error
     private static final double DRIVE_KI = 0.02;          // potencia por pulgada·segundo acumulada
-    private static final double DRIVE_KD = 0.008;         // frenado por pulgada/segundo de velocidad
+    private static final double DRIVE_KD = 0.012;        // frenado por pulgada/segundo de velocidad
     private static final double DRIVE_KS = 0.06;
-    private static final double DRIVE_MAX_POWER = 0.6;
+    private static final double DRIVE_MAX_POWER = 0.9;    // antes 0.6: iba muy lento
     private static final double DRIVE_I_ZONE_IN = 6.0;    // la I solo acumula ya cerca del objetivo
     private static final double DRIVE_I_MAX_POWER = 0.15;
     private static final double TURN_KP = 0.015;          // potencia por grado de error
     private static final double TURN_KI = 0.01;           // potencia por grado·segundo acumulado
     private static final double TURN_KD = 0.0015;         // frenado por grado/segundo de giro
     private static final double TURN_KS = 0.06;
-    private static final double TURN_MAX_POWER = 0.5;
+    private static final double TURN_MAX_POWER = 0.7;
     private static final double TURN_I_ZONE_DEG = 15.0;
     private static final double TURN_I_MAX_POWER = 0.10;
     private static final double POS_TOLERANCE_IN = 1.0;
