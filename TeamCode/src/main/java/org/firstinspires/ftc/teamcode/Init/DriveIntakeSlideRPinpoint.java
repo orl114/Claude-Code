@@ -67,10 +67,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // true = con potencia positiva la torreta gira a la DERECHA (horario visto desde arriba).
     // Si apunta al lado contrario, se invierte en vivo con dpad arriba (gamepad 2).
     private static final boolean TURRET_POSITIVE_IS_CLOCKWISE = true;
-    // La torreta gira 180° hacia cada lado desde el frente. Si la Hive queda justo detrás
-    // (entre AIM_LIMIT y 180°), la torreta espera en el tope de su lado.
-    private static final double AIM_LIMIT_DEG = 170.0;  // hasta dónde apunta sola
-    private static final double MAX_ANGLE_DEG = 178.0;  // corte de potencia (seguridad)
+    // La torreta gira como máximo 180° hacia cada lado desde el frente (de -180° a 180°).
+    private static final double AIM_LIMIT_DEG = 180.0;  // hasta dónde apunta sola
+    private static final double MAX_ANGLE_DEG = 180.0;  // corte de potencia (seguridad)
 
     // =====================================================================
     // LIMELIGHT (corrige los pequeños errores de la odometría)
@@ -272,6 +271,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         int histCount = 0;
         int histHead = 0;
         ElapsedTime clock = new ElapsedTime();
+        double goodX = 0.0, goodY = 0.0, goodHeading = 0.0;
+        boolean poseOk = false;
         int llPipeline = 0;
         ElapsedTime llSearchTimer = new ElapsedTime();
         ElapsedTime loopTimer = new ElapsedTime();
@@ -291,16 +292,25 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 1. ODOMETRÍA
             // =========================================================
-            double odomX = 0.0, odomY = 0.0, headingDeg = 0.0;
+            // Al arrancar, el Pinpoint puede mandar unos instantes datos inválidos (NaN). Esos se
+            // ignoran y se usa la última posición buena; la torreta no se mueve hasta tener una.
             if (pinpoint != null) {
                 pinpoint.update();
                 Pose2D pose = pinpoint.getPosition();
-                odomX = pose.getX(DistanceUnit.INCH);
-                odomY = pose.getY(DistanceUnit.INCH);
-                headingDeg = pose.getHeading(AngleUnit.DEGREES);
+                double px = pose.getX(DistanceUnit.INCH);
+                double py = pose.getY(DistanceUnit.INCH);
+                double ph = pose.getHeading(AngleUnit.DEGREES);
+                if (isFinite(px) && isFinite(py) && isFinite(ph)) {
+                    goodX = px;
+                    goodY = py;
+                    goodHeading = ph;
+                    poseOk = true;
+                }
             }
+            double odomX = goodX, odomY = goodY, headingDeg = goodHeading;
             double chassisTurnDps = pinpoint != null
                     ? pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES) : 0.0;
+            if (!isFinite(chassisTurnDps)) chassisTurnDps = 999.0; // dato inválido: no aprender
 
             // =========================================================
             // 2. TORRETA (apunta a la Hive con la odometría)
@@ -332,7 +342,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
             // ---- Limelight: aprende la corrección cuando ve el tag ----
             // Si no ve el tag un rato, pasa al siguiente pipeline (0 -> 1 -> 2 -> 0...).
-            if (limelight != null && pinpoint != null) {
+            if (limelight != null && pinpoint != null && poseOk) {
                 LLResult result = limelight.getLatestResult();
                 boolean seen = result != null && result.isValid() && result.getStaleness() <= 200
                         && result.getPipelineIndex() == llPipeline;
@@ -370,7 +380,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         llLastError = odomError;
                         boolean steady = Math.abs(chassisTurnDps) < LL_MAX_CHASSIS_TURN_DPS
                                 && Math.abs(turretRate) < LL_MAX_TURRET_DPS;
-                        if (Math.abs(odomError) > LL_GATE_DEG) {
+                        if (!isFinite(odomError)) {
+                            llStatus = "dato inválido, ignorado";
+                        } else if (Math.abs(odomError) > LL_GATE_DEG) {
                             llStatus = String.format("error muy grande (%.1f°), ignorado", odomError);
                         } else if (!steady) {
                             llStatus = "ve el tag (esperando que se calme)";
@@ -397,6 +409,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             } else if (pinpoint == null) {
                 turretMode = "SIN ODOMETRÍA (solo manual)";
                 turretPower = 0.0;
+            } else if (!poseOk) {
+                turretMode = "ESPERANDO ODOMETRÍA (quieta)";
+                turretPower = 0.0;
+                haveLastTarget = false;
             } else {
                 turretMode = "APUNTANDO";
                 // Dirección a la Hive según la odometría, más la corrección de la Limelight.
@@ -425,10 +441,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 }
                 double feedRate = targetRate;
                 if (Double.isNaN(best)) {
-                    // La Hive quedó detrás, fuera del alcance: espera en el tope del lado donde está.
-                    turretMode = "HIVE DETRÁS (fuera de alcance)";
-                    best = (turretAngle >= 0 ? 1.0 : -1.0) * AIM_LIMIT_DEG;
+                    // Sin un objetivo válido: se queda donde está, nunca se va a un tope.
+                    turretMode = "SIN OBJETIVO VÁLIDO (quieta)";
+                    best = turretAngle;
                     feedRate = 0.0;
+                    haveLastTarget = false;
                 }
                 turretTarget = best;
 
@@ -701,6 +718,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             case 3: return burstBoostFraction;
             default: return 0.0;
         }
+    }
+
+    private static boolean isFinite(double v) {
+        return !Double.isNaN(v) && !Double.isInfinite(v);
     }
 
     private static double clamp(double value, double maxAbs) {
