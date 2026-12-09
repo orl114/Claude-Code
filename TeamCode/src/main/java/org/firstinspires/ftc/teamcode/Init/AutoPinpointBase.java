@@ -207,15 +207,13 @@ public class AutoPinpointBase extends LinearOpMode {
 
             for (int cycle = 1; cycle <= FINAL_CYCLES; cycle++) {
                 if (cycle > 1) {
-                    // Regresa a donde terminaba la diagonal; la torreta vuelve al frente en el camino.
-                    turretTargetDeg = 0.0;
+                    // Regresa a donde terminaba la diagonal; la torreta se queda en 200°.
                     driveTo(P1_X, P1_Y, TURN1_HEADING, "Ciclo " + cycle + ": regresa al final de la diagonal");
                 }
                 finalSegment(robot, cycle);
             }
-            turretTargetDeg = Double.NaN;
-            turret.setPower(0.0);
         }
+        turret.setPower(0.0); // al terminar, la torreta queda frenada donde esté (200°)
 
         stopDrive();
         shooter.setPower(0.0);
