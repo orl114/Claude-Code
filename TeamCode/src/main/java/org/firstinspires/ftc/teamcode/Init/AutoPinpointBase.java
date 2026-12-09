@@ -19,9 +19,10 @@ import java.util.List;
 /**
  * Autónomo base:
  * 1. Shooter a 825 RPM durante 7 s; del segundo 2 al 6 el intake alimenta.
- * 2. Con el Pinpoint: un poco adelante; diagonal girando 90° a la derecha; avanza lento y
- *    retrocede (agarrar pelotas); avanza hacia donde ve con el intake prendido mientras la
- *    torreta gira 200°.
+ * 2. Con el Pinpoint: un poco adelante; diagonal girando 90° a la derecha.
+ * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
+ *    lento y retrocede (agarrar pelotas); avanza hacia donde ve con el intake prendido mientras
+ *    la torreta gira 200°; dispara a 875 RPM 6 s con el intake 4 s.
  *
  * El recorrido son COORDENADAS del Pinpoint (puntos P0..P3 abajo), medidas desde donde arranca
  * el robot (X = hacia su frente, Y = hacia su izquierda). Al terminar muestra su posición final.
@@ -30,10 +31,18 @@ import java.util.List;
 public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
+    // Disparo del inicio.
     private static final double SHOOT_RPM = 825.0;
     private static final double SHOOT_TIME_S = 7.0;
     private static final double INTAKE_START_S = 2.0;   // el intake entra en este segundo...
     private static final double INTAKE_TIME_S = 4.0;    // ...y alimenta durante este tiempo
+    // Disparos del final (después de girar la torreta 200°).
+    private static final double FINAL_SHOOT_RPM = 875.0;
+    private static final double FINAL_SHOOT_TIME_S = 6.0;
+    private static final double FINAL_INTAKE_START_S = 2.0;
+    private static final double FINAL_INTAKE_TIME_S = 4.0;
+    // Cuántas veces se hace el tramo final (agarrar pelotas + avance + disparo).
+    private static final int FINAL_CYCLES = 2;
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
     // Si empuja las pelotas hacia afuera en vez de hacia el shooter, cámbiala a negativo.
     private static final double INTAKE_FEED_POWER = 0.8;
@@ -188,7 +197,7 @@ public class AutoPinpointBase extends LinearOpMode {
         }
 
         // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
-        shootAndFeed(robot);
+        shootAndFeed(robot, SHOOT_RPM, SHOOT_TIME_S, INTAKE_START_S, INTAKE_TIME_S);
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
@@ -196,38 +205,16 @@ public class AutoPinpointBase extends LinearOpMode {
             // Diagonal girando al mismo tiempo: llega a P1 ya viendo 90° a la derecha.
             driveTo(P1_X, P1_Y, TURN1_HEADING, "1. Diagonal girando 90° a la derecha");
 
-            // Avanza un poco y lento hacia donde está viendo, y luego retrocede al mismo lugar.
-            double hRad = Math.toRadians(TURN1_HEADING);
-            pinpoint.update();
-            Pose2D here = pinpoint.getPosition();
-            double hx = here.getX(DistanceUnit.INCH);
-            double hy = here.getY(DistanceUnit.INCH);
-            driveMaxPower = PUSH_MAX_POWER;
-            driveTo(hx + PUSH_FORWARD_IN * Math.cos(hRad), hy + PUSH_FORWARD_IN * Math.sin(hRad),
-                    TURN1_HEADING, "2. Adelante lento (agarrar pelotas)");
-            driveTo(hx, hy, TURN1_HEADING, "3. Retrocede");
-            driveMaxPower = DRIVE_MAX_POWER;
-
-            // Avanza hacia donde ve el doble del avance inicial, con intake y torreta girando.
-            pinpoint.update();
-            here = pinpoint.getPosition();
-            hx = here.getX(DistanceUnit.INCH);
-            hy = here.getY(DistanceUnit.INCH);
-            robot.mI1.setPower(FINAL_INTAKE_POWER);
-            robot.mI2.setPower(FINAL_INTAKE_POWER);
-            turretTargetDeg = TURRET_FINAL_DEG;
-            driveTo(hx + FINAL_FORWARD_IN * Math.cos(hRad), hy + FINAL_FORWARD_IN * Math.sin(hRad),
-                    TURN1_HEADING, "4. Avance final (intake + torreta)");
-            // Si la torreta no terminó de girar durante el avance, espera (máx. 2 s).
-            ElapsedTime turretWait = new ElapsedTime();
-            while (opModeIsActive() && !updateTurret() && turretWait.seconds() < 2.0) {
-                telemetry.addData("Paso", "Esperando a la torreta");
-                telemetry.addData("Torreta actual / objetivo", "%.0f° / %.0f°", turretAngle(), turretTargetDeg);
-                telemetry.update();
+            for (int cycle = 1; cycle <= FINAL_CYCLES; cycle++) {
+                if (cycle > 1) {
+                    // Regresa a donde terminaba la diagonal; la torreta vuelve al frente en el camino.
+                    turretTargetDeg = 0.0;
+                    driveTo(P1_X, P1_Y, TURN1_HEADING, "Ciclo " + cycle + ": regresa al final de la diagonal");
+                }
+                finalSegment(robot, cycle);
             }
+            turretTargetDeg = Double.NaN;
             turret.setPower(0.0);
-            robot.mI1.setPower(0.0);
-            robot.mI2.setPower(0.0);
         }
 
         stopDrive();
@@ -245,20 +232,56 @@ public class AutoPinpointBase extends LinearOpMode {
         }
     }
 
-    /** Shooter a SHOOT_RPM durante SHOOT_TIME_S; el intake alimenta desde INTAKE_START_S. */
-    private void shootAndFeed(Robot robot) {
+    /**
+     * Tramo final: avanza lento y retrocede (agarrar pelotas), avanza hacia donde ve con el
+     * intake prendido mientras la torreta gira TURRET_FINAL_DEG, y dispara a FINAL_SHOOT_RPM.
+     * Sale desde el final de la diagonal (P1).
+     */
+    private void finalSegment(Robot robot, int cycle) {
+        String c = "Ciclo " + cycle + ": ";
+        double hRad = Math.toRadians(TURN1_HEADING);
+        double cos = Math.cos(hRad), sin = Math.sin(hRad);
+
+        driveMaxPower = PUSH_MAX_POWER;
+        driveTo(P1_X + PUSH_FORWARD_IN * cos, P1_Y + PUSH_FORWARD_IN * sin, TURN1_HEADING,
+                c + "adelante lento (agarrar pelotas)");
+        driveTo(P1_X, P1_Y, TURN1_HEADING, c + "retrocede");
+        driveMaxPower = DRIVE_MAX_POWER;
+
+        robot.mI1.setPower(FINAL_INTAKE_POWER);
+        robot.mI2.setPower(FINAL_INTAKE_POWER);
+        turretTargetDeg = TURRET_FINAL_DEG;
+        driveTo(P1_X + FINAL_FORWARD_IN * cos, P1_Y + FINAL_FORWARD_IN * sin, TURN1_HEADING,
+                c + "avance final (intake + torreta)");
+        robot.mI1.setPower(0.0);
+        robot.mI2.setPower(0.0);
+        // Si la torreta no terminó de girar durante el avance, la espera (máx. 2 s).
+        ElapsedTime turretWait = new ElapsedTime();
+        while (opModeIsActive() && !updateTurret() && turretWait.seconds() < 2.0) {
+            telemetry.addData("Paso", c + "esperando a la torreta");
+            telemetry.addData("Torreta actual / objetivo", "%.0f° / %.0f°", turretAngle(), turretTargetDeg);
+            telemetry.update();
+        }
+
+        shootAndFeed(robot, FINAL_SHOOT_RPM, FINAL_SHOOT_TIME_S, FINAL_INTAKE_START_S, FINAL_INTAKE_TIME_S);
+    }
+
+    /** Shooter a rpm durante shootTime; el intake alimenta desde intakeStart durante intakeTime. */
+    private void shootAndFeed(Robot robot, double rpm, double shootTime,
+                              double intakeStart, double intakeTime) {
         ElapsedTime timer = new ElapsedTime();
         ElapsedTime pidTimer = new ElapsedTime();
         double integral = 0.0;
         double rpmFiltered = getRPM();
         double lastRpm = rpmFiltered;
 
-        while (opModeIsActive() && timer.seconds() < SHOOT_TIME_S) {
+        while (opModeIsActive() && timer.seconds() < shootTime) {
+            updateTurret(); // la torreta se queda donde debe mientras dispara
             double dt = Math.max(pidTimer.seconds(), 1e-3);
             pidTimer.reset();
 
             rpmFiltered += SHOOTER_RPM_FILTER * (getRPM() - rpmFiltered);
-            double error = SHOOT_RPM - rpmFiltered;
+            double error = rpm - rpmFiltered;
             if (Math.abs(error) < 150.0) {
                 integral += error * dt;
                 double maxIntegral = MAX_INTEGRAL_POWER / kI;
@@ -267,17 +290,17 @@ public class AutoPinpointBase extends LinearOpMode {
             double derivative = -(rpmFiltered - lastRpm) / dt;
             lastRpm = rpmFiltered;
 
-            double power = (kV * SHOOT_RPM + kS) + kP * error + kI * integral + kD * derivative;
+            double power = (kV * rpm + kS) + kP * error + kI * integral + kD * derivative;
             power *= 12.0 / Math.max(battery.getVoltage(), 8.0);
             shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
 
             double t = timer.seconds();
-            boolean feeding = t >= INTAKE_START_S && t < INTAKE_START_S + INTAKE_TIME_S;
+            boolean feeding = t >= intakeStart && t < intakeStart + intakeTime;
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
 
             telemetry.addData("Paso", "Disparando (%.1f s)", t);
-            telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM", SHOOT_RPM, rpmFiltered);
+            telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM", rpm, rpmFiltered);
             telemetry.addData("Intake", feeding ? "ALIMENTANDO" : "parado");
             telemetry.update();
         }
