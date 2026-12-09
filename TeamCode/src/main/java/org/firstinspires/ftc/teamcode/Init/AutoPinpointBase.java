@@ -67,8 +67,8 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Torreta en el autónomo =====
     // Torreta AL FRENTE al dar INIT (ahí se pone su cero). Positivo = a la derecha (horario).
-    // Si gira al lado contrario, cambia TURRET_FINAL_DEG a -200.
-    private static final double TURRET_FINAL_DEG = 200.0;
+    // -200 = 200° a la IZQUIERDA. Si gira al lado contrario, cambia el signo.
+    private static final double TURRET_FINAL_DEG = -200.0;
     private static final double TURRET_TICKS_PER_DEG = 145.1 * 5.0 / 360.0;
     private static final double TURRET_KP = 0.01;
     private static final double TURRET_MAX_POWER = 0.5;
