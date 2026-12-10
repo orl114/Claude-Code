@@ -21,7 +21,7 @@ import java.util.List;
  * 1. Shooter a 825 RPM durante 7 s; del segundo 2 al 6 el intake alimenta.
  * 2. Con el Pinpoint: un poco adelante; diagonal girando 90° a la derecha.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
- *    lento y retrocede (agarrar pelotas); avanza hacia donde ve con el intake prendido;
+ *    lento a su izquierda y regresa (agarrar pelotas); avanza hacia donde ve con el intake prendido;
  *    dispara a 875 RPM 6 s con el intake 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
  * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
@@ -59,7 +59,8 @@ public class AutoPinpointBase extends LinearOpMode {
     // Punto 1: diagonal adelante-derecha, GIRANDO a la vez hasta TURN1_HEADING (llega ya girado).
     private static final double P1_X = 44.0,  P1_Y = -35.0;
     private static final double TURN1_HEADING = -90.0;   // 90° a la derecha
-    // En P1: avanza un poco y lento hacia donde ve (agarrar pelotas) y retrocede al mismo lugar.
+    // En P1: se mueve un poco y lento hacia SU IZQUIERDA (de lado, sin girar) para agarrar
+    // pelotas, y regresa al mismo lugar.
     private static final double PUSH_FORWARD_IN = 10.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
     // Al final: avanza hacia donde ve el doble del avance inicial, con el intake prendido.
@@ -71,6 +72,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // (pulgadas; X = hacia su frente, Y = hacia su izquierda). Igual que en el TeleOp.
     private static final double GOAL_X_IN = 70.0;
     private static final double GOAL_Y_IN = 0.0;
+    private static final double TURRET_AUTO_MAX_POWER = 0.4;
 
     // ===== Control del movimiento: PID con el Pinpoint =====
     // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
@@ -187,6 +189,9 @@ public class AutoPinpointBase extends LinearOpMode {
         }
 
         aimer.start();
+        // Más suave que en el TeleOp: si la torreta gira muy rápido mientras el robot se mueve,
+        // lo jala y lo desvía (por eso la diagonal ya no llegaba bien).
+        aimer.setMaxPower(TURRET_AUTO_MAX_POWER);
 
         // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
         shootAndFeed(robot, SHOOT_RPM, SHOOT_TIME_S, INTAKE_START_S, INTAKE_TIME_S);
@@ -220,7 +225,7 @@ public class AutoPinpointBase extends LinearOpMode {
     }
 
     /**
-     * Tramo final: avanza lento y retrocede (agarrar pelotas), avanza hacia donde ve con el
+     * Tramo final: va lento a su izquierda y regresa (agarrar pelotas), avanza hacia donde ve con el
      * intake prendido, y dispara a FINAL_SHOOT_RPM (la torreta apunta sola todo el tiempo).
      * Sale desde el final de la diagonal (P1).
      */
@@ -229,10 +234,12 @@ public class AutoPinpointBase extends LinearOpMode {
         double hRad = Math.toRadians(TURN1_HEADING);
         double cos = Math.cos(hRad), sin = Math.sin(hRad);
 
+        // Izquierda del robot = 90° más (antihorario) que hacia donde ve.
+        double leftRad = Math.toRadians(TURN1_HEADING + 90.0);
         driveMaxPower = PUSH_MAX_POWER;
-        driveTo(P1_X + PUSH_FORWARD_IN * cos, P1_Y + PUSH_FORWARD_IN * sin, TURN1_HEADING,
-                c + "adelante lento (agarrar pelotas)");
-        driveTo(P1_X, P1_Y, TURN1_HEADING, c + "retrocede");
+        driveTo(P1_X + PUSH_FORWARD_IN * Math.cos(leftRad), P1_Y + PUSH_FORWARD_IN * Math.sin(leftRad),
+                TURN1_HEADING, c + "a la izquierda lento (agarrar pelotas)");
+        driveTo(P1_X, P1_Y, TURN1_HEADING, c + "regresa");
         driveMaxPower = DRIVE_MAX_POWER;
 
         robot.mI1.setPower(FINAL_INTAKE_POWER);
