@@ -21,8 +21,10 @@ import java.util.List;
  * 1. Shooter a 825 RPM durante 7 s; del segundo 2 al 6 el intake alimenta.
  * 2. Con el Pinpoint: un poco adelante; diagonal girando 90° a la derecha.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
- *    lento y retrocede (agarrar pelotas); avanza hacia donde ve con el intake prendido mientras
- *    la torreta gira 200°; dispara a 875 RPM 6 s con el intake 4 s.
+ *    lento y retrocede (agarrar pelotas); avanza hacia donde ve con el intake prendido;
+ *    dispara a 875 RPM 6 s con el intake 4 s.
+ * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
+ * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
  *
  * El recorrido son COORDENADAS del Pinpoint (puntos P0..P3 abajo), medidas desde donde arranca
  * el robot (X = hacia su frente, Y = hacia su izquierda). Al terminar muestra su posición final.
@@ -60,21 +62,15 @@ public class AutoPinpointBase extends LinearOpMode {
     // En P1: avanza un poco y lento hacia donde ve (agarrar pelotas) y retrocede al mismo lugar.
     private static final double PUSH_FORWARD_IN = 10.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
-    // Al final: avanza hacia donde ve el doble del avance inicial, con el intake prendido y la
-    // torreta girando TURRET_FINAL_DEG.
+    // Al final: avanza hacia donde ve el doble del avance inicial, con el intake prendido.
     private static final double FINAL_FORWARD_IN = 2.0 * P0_X;   // 28"
     private static final double FINAL_INTAKE_POWER = 0.8;
 
-    // ===== Torreta en el autónomo =====
-    // Torreta AL FRENTE al dar INIT (ahí se pone su cero). Positivo = a la derecha (horario).
-    // -200 = 200° a la IZQUIERDA. Si gira al lado contrario, cambia el signo.
-    private static final double TURRET_FINAL_DEG = -200.0;
-    private static final double TURRET_TICKS_PER_DEG = 145.1 * 5.0 / 360.0;
-    private static final double TURRET_KP = 0.01;
-    private static final double TURRET_MAX_POWER = 0.5;
-    private static final double TURRET_MIN_POWER = 0.06;
-    private static final double TURRET_TOLERANCE_DEG = 2.0;
-    private static final double TURRET_HARD_LIMIT_DEG = 210.0;  // corte de seguridad para los cables
+    // ===== Torreta: apunta sola a la Hive (misma lógica que el TeleOp, en TurretAimer) =====
+    // Torreta AL FRENTE al dar INIT. Posición de la Hive respecto a donde arranca el robot
+    // (pulgadas; X = hacia su frente, Y = hacia su izquierda). Igual que en el TeleOp.
+    private static final double GOAL_X_IN = 70.0;
+    private static final double GOAL_Y_IN = 0.0;
 
     // ===== Control del movimiento: PID con el Pinpoint =====
     // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
@@ -123,8 +119,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Motores del chasis, manejados aquí mismo (no depende de Chassis.java).
     private DcMotorEx rightFront, rightRear, leftFront, leftRear;
     private GoBildaPinpointDriver pinpoint;
-    private DcMotorEx turret;
-    private double turretTargetDeg = Double.NaN;      // NaN = torreta quieta
+    private TurretAimer aimer;
     private double driveMaxPower = DRIVE_MAX_POWER;   // tope de potencia del paso actual
     private DcMotorEx shooter;
     private VoltageSensor battery;
@@ -154,12 +149,7 @@ public class AutoPinpointBase extends LinearOpMode {
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         // Torreta: mismo sentido que en el TeleOp; su cero es donde está al dar INIT (al frente).
-        turret = hardwareMap.get(DcMotorEx.class, "turret");
-        turret.setDirection(DcMotor.Direction.REVERSE);
-        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        turret.setPower(0.0);
+        aimer = new TurretAimer(hardwareMap, GOAL_X_IN, GOAL_Y_IN);
 
         pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
         if (pinpoint == null) {
@@ -196,6 +186,8 @@ public class AutoPinpointBase extends LinearOpMode {
             }
         }
 
+        aimer.start();
+
         // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
         shootAndFeed(robot, SHOOT_RPM, SHOOT_TIME_S, INTAKE_START_S, INTAKE_TIME_S);
 
@@ -207,13 +199,12 @@ public class AutoPinpointBase extends LinearOpMode {
 
             for (int cycle = 1; cycle <= FINAL_CYCLES; cycle++) {
                 if (cycle > 1) {
-                    // Regresa a donde terminaba la diagonal; la torreta se queda en 200°.
+                    // Regresa a donde terminaba la diagonal.
                     driveTo(P1_X, P1_Y, TURN1_HEADING, "Ciclo " + cycle + ": regresa al final de la diagonal");
                 }
                 finalSegment(robot, cycle);
             }
         }
-        turret.setPower(0.0); // al terminar, la torreta queda frenada donde esté (200°)
 
         stopDrive();
         shooter.setPower(0.0);
@@ -221,9 +212,7 @@ public class AutoPinpointBase extends LinearOpMode {
         robot.mI2.setPower(0.0);
 
         while (opModeIsActive()) {
-            if (pinpoint != null) {
-                pinpoint.update();
-            }
+            aimTurret(); // sigue apuntando a la Hive hasta que acabe
             telemetry.addLine("Autónomo terminado.");
             addPoseTelemetry();
             telemetry.update();
@@ -232,7 +221,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
     /**
      * Tramo final: avanza lento y retrocede (agarrar pelotas), avanza hacia donde ve con el
-     * intake prendido mientras la torreta gira TURRET_FINAL_DEG, y dispara a FINAL_SHOOT_RPM.
+     * intake prendido, y dispara a FINAL_SHOOT_RPM (la torreta apunta sola todo el tiempo).
      * Sale desde el final de la diagonal (P1).
      */
     private void finalSegment(Robot robot, int cycle) {
@@ -248,19 +237,10 @@ public class AutoPinpointBase extends LinearOpMode {
 
         robot.mI1.setPower(FINAL_INTAKE_POWER);
         robot.mI2.setPower(FINAL_INTAKE_POWER);
-        turretTargetDeg = TURRET_FINAL_DEG;
         driveTo(P1_X + FINAL_FORWARD_IN * cos, P1_Y + FINAL_FORWARD_IN * sin, TURN1_HEADING,
-                c + "avance final (intake + torreta)");
+                c + "avance final (intake)");
         robot.mI1.setPower(0.0);
         robot.mI2.setPower(0.0);
-        // Si la torreta no terminó de girar durante el avance, la espera (máx. 2 s).
-        ElapsedTime turretWait = new ElapsedTime();
-        while (opModeIsActive() && !updateTurret() && turretWait.seconds() < 2.0) {
-            telemetry.addData("Paso", c + "esperando a la torreta");
-            telemetry.addData("Torreta actual / objetivo", "%.0f° / %.0f°", turretAngle(), turretTargetDeg);
-            telemetry.update();
-        }
-
         shootAndFeed(robot, FINAL_SHOOT_RPM, FINAL_SHOOT_TIME_S, FINAL_INTAKE_START_S, FINAL_INTAKE_TIME_S);
     }
 
@@ -274,7 +254,7 @@ public class AutoPinpointBase extends LinearOpMode {
         double lastRpm = rpmFiltered;
 
         while (opModeIsActive() && timer.seconds() < shootTime) {
-            updateTurret(); // la torreta se queda donde debe mientras dispara
+            aimTurret(); // la torreta sigue apuntando mientras dispara
             double dt = Math.max(pidTimer.seconds(), 1e-3);
             pidTimer.reset();
 
@@ -300,6 +280,7 @@ public class AutoPinpointBase extends LinearOpMode {
             telemetry.addData("Paso", "Disparando (%.1f s)", t);
             telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM", rpm, rpmFiltered);
             telemetry.addData("Intake", feeding ? "ALIMENTANDO" : "parado");
+            addPoseTelemetry();
             telemetry.update();
         }
 
@@ -337,9 +318,7 @@ public class AutoPinpointBase extends LinearOpMode {
         while (opModeIsActive() && stepTimer.seconds() < STEP_TIMEOUT_S) {
             double dt = Math.max(loopTimer.seconds(), 1e-3);
             loopTimer.reset();
-            updateTurret(); // la torreta se mueve a la vez que el chasis
-
-            pinpoint.update();
+            aimTurret(); // actualiza el Pinpoint y la torreta apunta a la vez que el chasis se mueve
             Pose2D pose = pinpoint.getPosition();
             double x = pose.getX(DistanceUnit.INCH);
             double y = pose.getY(DistanceUnit.INCH);
@@ -443,7 +422,7 @@ public class AutoPinpointBase extends LinearOpMode {
         // Pausa corta entre pasos para que el robot se asiente (la torreta sigue controlada).
         ElapsedTime pause = new ElapsedTime();
         while (opModeIsActive() && pause.milliseconds() < 150) {
-            updateTurret();
+            aimTurret();
         }
     }
 
@@ -466,30 +445,20 @@ public class AutoPinpointBase extends LinearOpMode {
         leftRear.setPower(lr / max);
     }
 
-    private double turretAngle() {
-        return turret.getCurrentPosition() / TURRET_TICKS_PER_DEG;
-    }
-
-    /** Mueve la torreta hacia turretTargetDeg. Devuelve true cuando ya llegó (o no hay objetivo). */
-    private boolean updateTurret() {
-        if (Double.isNaN(turretTargetDeg)) {
-            turret.setPower(0.0);
-            return true;
+    /** Lee el Pinpoint y hace una vuelta de la torreta apuntando a la Hive. */
+    private void aimTurret() {
+        if (pinpoint == null) {
+            aimer.update(false, 0, 0, 0, 0, Double.NaN, false);
+            return;
         }
-        double angle = turretAngle();
-        double error = turretTargetDeg - angle;
-        double power = 0.0;
-        boolean done = Math.abs(error) <= TURRET_TOLERANCE_DEG;
-        if (!done) {
-            power = TURRET_KP * error;
-            if (Math.abs(power) < TURRET_MIN_POWER) power = Math.signum(error) * TURRET_MIN_POWER;
-            power = Math.max(-TURRET_MAX_POWER, Math.min(TURRET_MAX_POWER, power));
-        }
-        if ((angle >= TURRET_HARD_LIMIT_DEG && power > 0) || (angle <= -TURRET_HARD_LIMIT_DEG && power < 0)) {
-            power = 0.0;
-        }
-        turret.setPower(power);
-        return done;
+        pinpoint.update();
+        Pose2D pose = pinpoint.getPosition();
+        double x = pose.getX(DistanceUnit.INCH);
+        double y = pose.getY(DistanceUnit.INCH);
+        double h = pose.getHeading(AngleUnit.DEGREES);
+        boolean ok = !Double.isNaN(x) && !Double.isNaN(y) && !Double.isNaN(h);
+        aimer.update(ok, x, y, h, pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES),
+                Double.NaN, false);
     }
 
     private void stopDrive() {
@@ -500,6 +469,9 @@ public class AutoPinpointBase extends LinearOpMode {
     }
 
     private void addPoseTelemetry() {
+        telemetry.addData("Torreta", "%s (%.0f° / objetivo %.0f°)", aimer.getMode(),
+                aimer.getAngle(), aimer.getTarget());
+        telemetry.addData("Limelight", aimer.getLimelightStatus());
         if (pinpoint == null) {
             return;
         }
