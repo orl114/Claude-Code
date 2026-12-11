@@ -57,7 +57,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Punto 0: un poco hacia adelante.
     private static final double P0_X = 14.0,  P0_Y = 0.0;
     // Punto 1: diagonal adelante-derecha, GIRANDO a la vez hasta TURN1_HEADING (llega ya girado).
-    private static final double P1_X = 37.0,  P1_Y = -26.0;   // antes 44 / -35: avanzaba mucho
+    private static final double P1_X = 31.0,  P1_Y = -20.0;   // antes 37 / -26: avanzaba mucho
     private static final double TURN1_HEADING = -90.0;   // 90° a la derecha
     // En P1 (ya girado 90°): se para, se va hacia SU IZQUIERDA (de lado, sin girar), luego
     // avanza poquito y lento hacia donde ve (agarrar pelotas), y regresa a P1.
