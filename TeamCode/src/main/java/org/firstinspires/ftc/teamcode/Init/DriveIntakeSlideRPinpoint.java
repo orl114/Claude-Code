@@ -153,6 +153,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
         Chassis chassis = new Chassis(hardwareMap, telemetry, this);
         Robot robot = new Robot(hardwareMap, telemetry);
+        // En el TeleOp, mI1 gira al revés que mI2 (mI2 se queda como en Robot.java).
+        robot.mI1.setDirection(DcMotor.Direction.FORWARD);
 
         List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule module : allHubs) {
