@@ -73,7 +73,6 @@ public class AutoPinpointBase extends LinearOpMode {
     // (pulgadas; X = hacia su frente, Y = hacia su izquierda). Igual que en el TeleOp.
     private static final double GOAL_X_IN = 70.0;
     private static final double GOAL_Y_IN = 0.0;
-    private static final double TURRET_AUTO_MAX_POWER = 0.4;
 
     // ===== Control del movimiento: PID con el Pinpoint =====
     // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
@@ -190,9 +189,6 @@ public class AutoPinpointBase extends LinearOpMode {
         }
 
         aimer.start();
-        // Más suave que en el TeleOp: si la torreta gira muy rápido mientras el robot se mueve,
-        // lo jala y lo desvía (por eso la diagonal ya no llegaba bien).
-        aimer.setMaxPower(TURRET_AUTO_MAX_POWER);
 
         // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
         shootAndFeed(robot, SHOOT_RPM, SHOOT_TIME_S, INTAKE_START_S, INTAKE_TIME_S);

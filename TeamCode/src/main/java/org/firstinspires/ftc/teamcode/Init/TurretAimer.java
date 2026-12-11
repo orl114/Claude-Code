@@ -69,7 +69,6 @@ public class TurretAimer {
     private double turretAngle = 0.0;
     private double turretTarget = 0.0;
     private String mode = "-";
-    private double maxPower = MAX_TURRET_POWER;
 
     private double llCorrection = 0.0;
     private double llLastError = Double.NaN;
@@ -228,7 +227,7 @@ public class TurretAimer {
         }
 
         // Arranque suave y tope de potencia.
-        double maxNow = Math.min(maxPower,
+        double maxNow = Math.min(MAX_TURRET_POWER,
                 SOFT_START_POWER + (MAX_TURRET_POWER - SOFT_START_POWER) * startTimer.seconds() / SOFT_START_S);
         power = clamp(power, maxNow);
 
@@ -294,11 +293,6 @@ public class TurretAimer {
             llCorrection = clamp(llCorrection, LL_MAX_CORRECTION_DEG);
             llStatus = "CORRIGIENDO (pipeline " + llPipeline + ")";
         }
-    }
-
-    /** Tope de potencia de la torreta (por defecto MAX_TURRET_POWER). */
-    public void setMaxPower(double maxPower) {
-        this.maxPower = Math.min(MAX_TURRET_POWER, Math.abs(maxPower));
     }
 
     public void stop() {
