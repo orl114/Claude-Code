@@ -18,11 +18,11 @@ import java.util.List;
 
 /**
  * Autónomo base:
- * 1. Shooter a 825 RPM durante 7 s; del segundo 2 al 6 el intake alimenta.
- * 2. Con el Pinpoint: un poco adelante; diagonal girando 90° a la derecha.
+ * 1. Shooter sube a 750 RPM; al llegar, el intake alimenta 4 s.
+ * 2. Con el Pinpoint: un poco adelante; diagonal adelante-IZQUIERDA girando 90° a la derecha.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
- *    a su izquierda, luego poquito y lento hacia adelante, y regresa (agarrar pelotas); avanza hacia donde ve con el intake prendido;
- *    dispara a 875 RPM 6 s con el intake 4 s.
+ *    poquito y lento hacia donde ve y regresa (agarrar pelotas); avanza hacia donde ve con el
+ *    intake prendido; el shooter sube a 825 RPM y al llegar el intake alimenta 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
  * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
  *
@@ -33,16 +33,12 @@ import java.util.List;
 public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
-    // Disparo del inicio.
-    private static final double SHOOT_RPM = 825.0;
-    private static final double SHOOT_TIME_S = 7.0;
-    private static final double INTAKE_START_S = 2.0;   // el intake entra en este segundo...
-    private static final double INTAKE_TIME_S = 4.0;    // ...y alimenta durante este tiempo
-    // Disparos del final (después de girar la torreta 200°).
-    private static final double FINAL_SHOOT_RPM = 875.0;
-    private static final double FINAL_SHOOT_TIME_S = 6.0;
-    private static final double FINAL_INTAKE_START_S = 2.0;
-    private static final double FINAL_INTAKE_TIME_S = 4.0;
+    // Cada disparo: el shooter sube a sus RPM y, en cuanto llega, el intake alimenta INTAKE_TIME_S.
+    private static final double SHOOT_RPM = 750.0;         // disparo del inicio
+    private static final double FINAL_SHOOT_RPM = 825.0;   // disparos después de agarrar pelotas
+    private static final double INTAKE_TIME_S = 4.0;
+    private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
+    private static final double SPINUP_MAX_S = 3.0;        // si no llega en este tiempo, alimenta igual
     // Cuántas veces se hace el tramo final (agarrar pelotas + avance + disparo).
     private static final int FINAL_CYCLES = 2;
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
@@ -56,13 +52,12 @@ public class AutoPinpointBase extends LinearOpMode {
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 0: un poco hacia adelante.
     private static final double P0_X = 14.0,  P0_Y = 0.0;
-    // Punto 1: diagonal adelante-derecha, GIRANDO a la vez hasta TURN1_HEADING (llega ya girado).
-    private static final double P1_X = 31.0,  P1_Y = -20.0;   // antes 37 / -26: avanzaba mucho
+    // Punto 1: diagonal adelante-IZQUIERDA (Y positiva), GIRANDO a la vez hasta TURN1_HEADING
+    // (llega ya girado).
+    private static final double P1_X = 31.0,  P1_Y = 20.0;    // antes -20: iba a la derecha
     private static final double TURN1_HEADING = -90.0;   // 90° a la derecha
-    // En P1 (ya girado 90°): se para, se va hacia SU IZQUIERDA (de lado, sin girar), luego
-    // avanza poquito y lento hacia donde ve (agarrar pelotas), y regresa a P1.
-    private static final double PUSH_FORWARD_IN = 6.0;   // antes 10
-    private static final double PUSH_LEFT_IN = 20.0;     // antes 10
+    // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve (agarrar pelotas) y regresa a P1.
+    private static final double PUSH_FORWARD_IN = 6.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
     // Al final: avanza hacia donde ve el doble del avance inicial, con el intake prendido.
     private static final double FINAL_FORWARD_IN = 2.0 * P0_X;   // 28"
@@ -190,8 +185,8 @@ public class AutoPinpointBase extends LinearOpMode {
 
         aimer.start();
 
-        // ===== 1. Disparo: shooter 7 s, intake del segundo 2 al 6 =====
-        shootAndFeed(robot, SHOOT_RPM, SHOOT_TIME_S, INTAKE_START_S, INTAKE_TIME_S);
+        // ===== 1. Disparo: shooter a 750 RPM; al llegar, intake 4 s =====
+        shootAndFeed(robot, SHOOT_RPM);
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
@@ -222,7 +217,7 @@ public class AutoPinpointBase extends LinearOpMode {
     }
 
     /**
-     * Tramo final: va a su izquierda, avanza poquito y lento, y regresa (agarrar pelotas), avanza hacia donde ve con el
+     * Tramo final: avanza poquito y lento, y regresa (agarrar pelotas), avanza hacia donde ve con el
      * intake prendido, y dispara a FINAL_SHOOT_RPM (la torreta apunta sola todo el tiempo).
      * Sale desde el final de la diagonal (P1).
      */
@@ -231,17 +226,11 @@ public class AutoPinpointBase extends LinearOpMode {
         double hRad = Math.toRadians(TURN1_HEADING);
         double cos = Math.cos(hRad), sin = Math.sin(hRad);
 
-        // Izquierda del robot = 90° más (antihorario) que hacia donde ve.
-        double leftRad = Math.toRadians(TURN1_HEADING + 90.0);
-        double lx = P1_X + PUSH_LEFT_IN * Math.cos(leftRad);
-        double ly = P1_Y + PUSH_LEFT_IN * Math.sin(leftRad);
-        driveTo(lx, ly, TURN1_HEADING, c + "a la izquierda");
         driveMaxPower = PUSH_MAX_POWER;
-        driveTo(lx + PUSH_FORWARD_IN * cos, ly + PUSH_FORWARD_IN * sin, TURN1_HEADING,
+        driveTo(P1_X + PUSH_FORWARD_IN * cos, P1_Y + PUSH_FORWARD_IN * sin, TURN1_HEADING,
                 c + "adelante poquito y lento (agarrar pelotas)");
         driveMaxPower = DRIVE_MAX_POWER;
         driveTo(P1_X, P1_Y, TURN1_HEADING, c + "regresa");
-        driveMaxPower = DRIVE_MAX_POWER;
 
         robot.mI1.setPower(FINAL_INTAKE_POWER);
         robot.mI2.setPower(FINAL_INTAKE_POWER);
@@ -249,19 +238,20 @@ public class AutoPinpointBase extends LinearOpMode {
                 c + "avance final (intake)");
         robot.mI1.setPower(0.0);
         robot.mI2.setPower(0.0);
-        shootAndFeed(robot, FINAL_SHOOT_RPM, FINAL_SHOOT_TIME_S, FINAL_INTAKE_START_S, FINAL_INTAKE_TIME_S);
+        shootAndFeed(robot, FINAL_SHOOT_RPM);
     }
 
-    /** Shooter a rpm durante shootTime; el intake alimenta desde intakeStart durante intakeTime. */
-    private void shootAndFeed(Robot robot, double rpm, double shootTime,
-                              double intakeStart, double intakeTime) {
+    /** Sube el shooter a rpm; en cuanto llega, el intake alimenta INTAKE_TIME_S y termina. */
+    private void shootAndFeed(Robot robot, double rpm) {
         ElapsedTime timer = new ElapsedTime();
+        double feedStart = Double.NaN; // momento en que el shooter llegó a sus RPM
         ElapsedTime pidTimer = new ElapsedTime();
         double integral = 0.0;
         double rpmFiltered = getRPM();
         double lastRpm = rpmFiltered;
 
-        while (opModeIsActive() && timer.seconds() < shootTime) {
+        while (opModeIsActive()
+                && (Double.isNaN(feedStart) || timer.seconds() < feedStart + INTAKE_TIME_S)) {
             aimTurret(); // la torreta sigue apuntando mientras dispara
             double dt = Math.max(pidTimer.seconds(), 1e-3);
             pidTimer.reset();
@@ -281,13 +271,18 @@ public class AutoPinpointBase extends LinearOpMode {
             shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
 
             double t = timer.seconds();
-            boolean feeding = t >= intakeStart && t < intakeStart + intakeTime;
+            // El intake entra en cuanto el shooter llega a sus RPM (o a los SPINUP_MAX_S, si no llega).
+            if (Double.isNaN(feedStart)
+                    && (rpmFiltered >= rpm - RPM_READY_TOLERANCE || t >= SPINUP_MAX_S)) {
+                feedStart = t;
+            }
+            boolean feeding = !Double.isNaN(feedStart);
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
 
             telemetry.addData("Paso", "Disparando (%.1f s)", t);
             telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM", rpm, rpmFiltered);
-            telemetry.addData("Intake", feeding ? "ALIMENTANDO" : "parado");
+            telemetry.addData("Intake", feeding ? "ALIMENTANDO" : "esperando a que llegue a las RPM");
             addPoseTelemetry();
             telemetry.update();
         }
