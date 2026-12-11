@@ -19,14 +19,14 @@ import java.util.List;
 /**
  * Autónomo base:
  * 1. Shooter sube a 750 RPM; al llegar, el intake alimenta 4 s.
- * 2. Con el Pinpoint: un poco adelante; diagonal adelante-IZQUIERDA girando 90° a la derecha.
+ * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la derecha.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
  *    poquito y lento hacia donde ve y regresa (agarrar pelotas); avanza hacia donde ve con el
  *    intake prendido; el shooter sube a 825 RPM y al llegar el intake alimenta 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
  * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
  *
- * El recorrido son COORDENADAS del Pinpoint (puntos P0..P3 abajo), medidas desde donde arranca
+ * El recorrido son COORDENADAS del Pinpoint (puntos abajo), medidas desde donde arranca
  * el robot (X = hacia su frente, Y = hacia su izquierda). Al terminar muestra su posición final.
  */
 @Autonomous(name = "Auto Base Pinpoint", group = "Auto")
@@ -50,8 +50,6 @@ public class AutoPinpointBase extends LinearOpMode {
     // Y = hacia su IZQUIERDA (a la derecha la Y es negativa). Heading: 0° = como arrancó,
     // negativo = girado a la derecha, positivo = a la izquierda.
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
-    // Punto 0: un poco hacia adelante.
-    private static final double P0_X = 14.0,  P0_Y = 0.0;
     // Punto 1: diagonal adelante-IZQUIERDA (Y positiva), GIRANDO a la vez hasta TURN1_HEADING
     // (llega ya girado).
     private static final double P1_X = 31.0,  P1_Y = 20.0;    // antes -20: iba a la derecha
@@ -59,8 +57,8 @@ public class AutoPinpointBase extends LinearOpMode {
     // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve (agarrar pelotas) y regresa a P1.
     private static final double PUSH_FORWARD_IN = 6.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
-    // Al final: avanza hacia donde ve el doble del avance inicial, con el intake prendido.
-    private static final double FINAL_FORWARD_IN = 2.0 * P0_X;   // 28"
+    // Al final: avanza 28" hacia donde ve, con el intake prendido.
+    private static final double FINAL_FORWARD_IN = 28.0;
     private static final double FINAL_INTAKE_POWER = 0.8;
 
     // ===== Torreta: apunta sola a la Hive (misma lógica que el TeleOp, en TurretAimer) =====
@@ -190,7 +188,6 @@ public class AutoPinpointBase extends LinearOpMode {
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
-            driveTo(P0_X, P0_Y, 0.0, "0. Punto 0 (un poco adelante)");
             // Diagonal girando al mismo tiempo: llega a P1 ya viendo 90° a la derecha.
             driveTo(P1_X, P1_Y, TURN1_HEADING, "1. Diagonal girando 90° a la derecha");
 
