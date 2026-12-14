@@ -138,10 +138,19 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // LB/RB eligen el parámetro; Y sube, A baja (x1.1 / ÷1.1; el boost, de 1% en 1%).
     private static final String[] TUNABLE_NAMES = {"kP", "kI", "kV", "Boost ráfaga", "FF intake"};
 
-    // Mientras el intake mete pelotas al shooter (R1 o R2 del gamepad 1), cada pelota frena la
-    // flywheel. Esta potencia extra se suma ANTES de que caigan las RPM, para que el PID no
-    // tenga que esperar a ver la caída. Ajustable en vivo ("FF intake").
+    // Potencia extra del shooter durante una ráfaga con el intake metiendo pelotas (R1 o R2 del
+    // gamepad 1): ayuda a recuperar entre pelota y pelota. Solo entra DESPUÉS del primer tiro
+    // (si entrara antes, la flywheel se pasaba de RPM y la primera pelota salía de más).
+    // Ajustable en vivo ("FF intake").
     private double intakeLoadFF = 0.05;
+
+    // Separación automática de pelotas: con el shooter prendido, si un tiro baja las RPM más de
+    // FEED_PAUSE_FRACTION, el intake se PAUSA hasta que el shooter vuelva a quedar a menos de
+    // FEED_RESUME_FRACTION del objetivo. Así cada pelota sale con la flywheel recuperada, aunque
+    // vengan pegadas.
+    private static final double FEED_PAUSE_FRACTION = 0.04;
+    private static final double FEED_RESUME_FRACTION = 0.015;
+    private boolean feedPaused = false;
     private int tunableIndex = 0;
     private boolean lastTuneLeft = false;
     private boolean lastTuneRight = false;
@@ -357,6 +366,14 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // ¿El intake está metiendo pelotas? (R1 = los dos motores, R2 = solo mI1)
             boolean intakeFeeding = targetRPM > 0
                     && (gamepad1.right_bumper || gamepad1.right_trigger > 0.2);
+            // Pausa del intake mientras la flywheel se recupera de un tiro (respecto al objetivo BASE).
+            if (targetRPM <= 0) {
+                feedPaused = false;
+            } else if (!feedPaused && currentRPM < targetRPM * (1.0 - FEED_PAUSE_FRACTION)) {
+                feedPaused = true;
+            } else if (feedPaused && currentRPM >= targetRPM * (1.0 - FEED_RESUME_FRACTION)) {
+                feedPaused = false;
+            }
 
             // Boost del objetivo durante la ráfaga. Detecta solo disparos reales: antes una bajada
             // natural activaba el boost, la recuperación se pasaba, al terminar el boost el PID
@@ -435,7 +452,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     integralSum = Math.min(maxIntegralSum, Math.max(-maxIntegralSum, integralSum));
                 }
 
-                double feedForward = (kV * effTarget) + kS + (intakeFeeding ? intakeLoadFF : 0.0);
+                double feedForward = (kV * effTarget) + kS
+                        + (intakeFeeding && burstActive ? intakeLoadFF : 0.0);
                 double feedbackPID = (kP * error) + (kI * integralSum) + (kD * derivative);
 
                 double rawVoltage = batteryVoltageSensor.getVoltage();
@@ -487,6 +505,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 mi1Power = -1.0 * INTAKE_POWER_SCALE;
             }
 
+            // Con el shooter prendido, si la flywheel se está recuperando de un tiro, el intake
+            // espera (solo cuando va hacia adentro; soltar con L1/L2 funciona siempre).
+            if (targetRPM > 0 && feedPaused) {
+                if (mi1Power > 0) mi1Power = 0.0;
+                if (mi2Power > 0) mi2Power = 0.0;
+            }
+
             robot.mI1.setPower(mi1Power);
             robot.mI2.setPower(mi2Power);
 
@@ -514,8 +539,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Objetivo efectivo", "%.0f RPM%s", effTarget, burstActive ? " (BOOST ráfaga)" : "");
-                telemetry.addData("Intake al shooter", intakeFeeding
-                        ? String.format("SÍ (+%.2f de potencia)", intakeLoadFF) : "no");
+                telemetry.addData("Intake al shooter", !intakeFeeding ? "no"
+                        : feedPaused ? "EN PAUSA (esperando que se recupere la flywheel)"
+                        : burstActive ? String.format("SÍ (+%.2f de potencia)", intakeLoadFF) : "SÍ");
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
                 telemetry.addData("Shooter potencia / ticks/s", "%.2f / %.0f",
                         lastShooterPower, shooter.getVelocity());
