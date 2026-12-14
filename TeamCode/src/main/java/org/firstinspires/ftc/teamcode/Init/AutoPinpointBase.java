@@ -43,6 +43,9 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
     private static final double SPINUP_MAX_S = 3.0;        // si no llega en este tiempo, alimenta igual
     private static final double FEED_DELAY_S = 0.5;        // espera tras llegar a las RPM antes del intake
+    // Potencia extra del shooter mientras el intake mete pelotas (cada pelota frena la flywheel),
+    // igual que en el TeleOp.
+    private static final double INTAKE_LOAD_FF = 0.05;
     // Cuántas veces se hace el tramo final (agarrar pelotas + avance + disparo).
     private static final int FINAL_CYCLES = 2;
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
@@ -273,10 +276,6 @@ public class AutoPinpointBase extends LinearOpMode {
             double derivative = -(rpmFiltered - lastRpm) / dt;
             lastRpm = rpmFiltered;
 
-            double power = (kV * rpm + kS) + kP * error + kI * integral + kD * derivative;
-            power *= 12.0 / Math.max(battery.getVoltage(), 8.0);
-            shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
-
             double t = timer.seconds();
             // Cuando el shooter llega a sus RPM (o a los SPINUP_MAX_S, si no llega), espera
             // FEED_DELAY_S y ahí entra el intake.
@@ -285,6 +284,11 @@ public class AutoPinpointBase extends LinearOpMode {
                 feedStart = t + FEED_DELAY_S;
             }
             boolean feeding = !Double.isNaN(feedStart) && t >= feedStart;
+
+            double power = (kV * rpm + kS + (feeding ? INTAKE_LOAD_FF : 0.0))
+                    + kP * error + kI * integral + kD * derivative;
+            power *= 12.0 / Math.max(battery.getVoltage(), 8.0);
+            shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
 

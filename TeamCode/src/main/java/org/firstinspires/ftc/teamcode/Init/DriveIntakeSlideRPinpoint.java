@@ -136,7 +136,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     // --- Ajuste en vivo del shooter (gamepad 2) ---
     // LB/RB eligen el parámetro; Y sube, A baja (x1.1 / ÷1.1; el boost, de 1% en 1%).
-    private static final String[] TUNABLE_NAMES = {"kP", "kI", "kV", "Boost ráfaga"};
+    private static final String[] TUNABLE_NAMES = {"kP", "kI", "kV", "Boost ráfaga", "FF intake"};
+
+    // Mientras el intake mete pelotas al shooter (R1 o R2 del gamepad 1), cada pelota frena la
+    // flywheel. Esta potencia extra se suma ANTES de que caigan las RPM, para que el PID no
+    // tenga que esperar a ver la caída. Ajustable en vivo ("FF intake").
+    private double intakeLoadFF = 0.05;
     private int tunableIndex = 0;
     private boolean lastTuneLeft = false;
     private boolean lastTuneRight = false;
@@ -328,6 +333,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 1: kI *= 1.1; break;
                     case 2: kV *= 1.1; break;
                     case 3: burstBoostFraction = Math.min(0.30, burstBoostFraction + 0.01); break;
+                    case 4: intakeLoadFF = Math.min(0.30, intakeLoadFF + 0.01); break;
                 }
             } else if (curTuneDown && !lastTuneDown) {
                 switch (tunableIndex) {
@@ -335,6 +341,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     case 1: kI /= 1.1; break;
                     case 2: kV /= 1.1; break;
                     case 3: burstBoostFraction = Math.max(0.0, burstBoostFraction - 0.01); break;
+                    case 4: intakeLoadFF = Math.max(0.0, intakeLoadFF - 0.01); break;
                 }
             }
             lastTuneUp = curTuneUp;
@@ -347,6 +354,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // hacía brincar la potencia sin disparar. Con el filtro se mueve en un rango angosto.
             shooterRpmFiltered += SHOOTER_RPM_FILTER * (getRPM() - shooterRpmFiltered);
             double currentRPM = shooterRpmFiltered;
+            // ¿El intake está metiendo pelotas? (R1 = los dos motores, R2 = solo mI1)
+            boolean intakeFeeding = targetRPM > 0
+                    && (gamepad1.right_bumper || gamepad1.right_trigger > 0.2);
 
             // Boost del objetivo durante la ráfaga. Detecta solo disparos reales: antes una bajada
             // natural activaba el boost, la recuperación se pasaba, al terminar el boost el PID
@@ -425,7 +435,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     integralSum = Math.min(maxIntegralSum, Math.max(-maxIntegralSum, integralSum));
                 }
 
-                double feedForward = (kV * effTarget) + kS;
+                double feedForward = (kV * effTarget) + kS + (intakeFeeding ? intakeLoadFF : 0.0);
                 double feedbackPID = (kP * error) + (kI * integralSum) + (kD * derivative);
 
                 double rawVoltage = batteryVoltageSensor.getVoltage();
@@ -440,7 +450,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
 
             // =========================================================
-            // 5. GAMEPAD 1: CHASIS FIELD-CENTRIC (lento con "A") E INTAKE DE DOS MOTORES (AL 80%)
+            // 5. GAMEPAD 1: CHASIS FIELD-CENTRIC (lento con "A") E INTAKE DE DOS MOTORES (AL 100%)
             // =========================================================
             double driveScale = gamepad1.a ? SHOOT_SPEED_SCALE : 1.0;
             if (gamepad1.back && pinpoint != null) {
@@ -504,6 +514,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Objetivo efectivo", "%.0f RPM%s", effTarget, burstActive ? " (BOOST ráfaga)" : "");
+                telemetry.addData("Intake al shooter", intakeFeeding
+                        ? String.format("SÍ (+%.2f de potencia)", intakeLoadFF) : "no");
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
                 telemetry.addData("Shooter potencia / ticks/s", "%.2f / %.0f",
                         lastShooterPower, shooter.getVelocity());
@@ -527,6 +539,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             case 1: return kI;
             case 2: return kV;
             case 3: return burstBoostFraction;
+            case 4: return intakeLoadFF;
             default: return 0.0;
         }
     }
