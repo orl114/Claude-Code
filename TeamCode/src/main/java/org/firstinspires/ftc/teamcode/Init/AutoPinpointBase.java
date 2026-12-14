@@ -46,6 +46,15 @@ public class AutoPinpointBase extends LinearOpMode {
     // Potencia extra del shooter mientras el intake mete pelotas (cada pelota frena la flywheel),
     // igual que en el TeleOp.
     private static final double INTAKE_LOAD_FF = 0.05;
+    // Recuperación entre pelotas (igual que en el TeleOp):
+    // - si un tiro baja las RPM más de RECOVERY_ENTER, potencia máxima hasta quedar a menos de
+    //   RECOVERY_EXIT del objetivo;
+    // - mientras tanto el intake se PAUSA, así la siguiente pelota sale con la flywheel recuperada.
+    private static final double RECOVERY_ENTER_FRACTION = 0.03;
+    private static final double RECOVERY_EXIT_FRACTION = 0.01;
+    private static final double FEED_PAUSE_FRACTION = 0.04;
+    private static final double FEED_RESUME_FRACTION = 0.015;
+    private static final double SHOOT_MAX_S = 9.0;   // tope de tiempo por disparo, por si algo se atora
     // Cuántas veces se hace el tramo final (agarrar pelotas + avance + disparo).
     private static final int FINAL_CYCLES = 2;
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
@@ -59,7 +68,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 1: diagonal adelante-IZQUIERDA (Y positiva), GIRANDO a la vez hasta TURN1_HEADING
     // (llega ya girado).
-    private static final double P1_X = 34.0,  P1_Y = 23.0;    // antes 31 / 20: le faltaba poquito
+    private static final double P1_X = 38.0,  P1_Y = 27.0;    // antes 34 / 23: le faltaba diagonal
     private static final double TURN1_HEADING = 90.0;    // 90° a la izquierda (antes -90, a la derecha)
     // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve.
     private static final double PUSH_FORWARD_IN = 6.0;
@@ -251,50 +260,85 @@ public class AutoPinpointBase extends LinearOpMode {
         shootAndFeed(robot, FINAL_SHOOT_RPM);
     }
 
-    /** Sube el shooter a rpm; al llegar espera FEED_DELAY_S, el intake alimenta INTAKE_TIME_S y termina. */
+    /**
+     * Sube el shooter a rpm; al llegar espera FEED_DELAY_S y el intake alimenta hasta sumar
+     * INTAKE_TIME_S de alimentación. Entre pelotas: potencia máxima para recuperar y el intake en
+     * pausa hasta que la flywheel vuelve a sus RPM.
+     */
     private void shootAndFeed(Robot robot, double rpm) {
         ElapsedTime timer = new ElapsedTime();
-        double feedStart = Double.NaN; // momento en que el shooter llegó a sus RPM
+        double feedStart = Double.NaN; // momento en que el intake puede empezar
+        double fedTime = 0.0;          // tiempo que el intake ha alimentado de verdad
+        boolean recovering = false;
+        boolean feedPaused = false;
         ElapsedTime pidTimer = new ElapsedTime();
         double integral = 0.0;
         double rpmFiltered = getRPM();
         double lastRpm = rpmFiltered;
 
-        while (opModeIsActive()
-                && (Double.isNaN(feedStart) || timer.seconds() < feedStart + INTAKE_TIME_S)) {
+        while (opModeIsActive() && fedTime < INTAKE_TIME_S && timer.seconds() < SHOOT_MAX_S) {
             aimTurret(); // la torreta sigue apuntando mientras dispara
             double dt = Math.max(pidTimer.seconds(), 1e-3);
             pidTimer.reset();
 
             rpmFiltered += SHOOTER_RPM_FILTER * (getRPM() - rpmFiltered);
             double error = rpm - rpmFiltered;
-            if (Math.abs(error) < 150.0) {
-                integral += error * dt;
-                double maxIntegral = MAX_INTEGRAL_POWER / kI;
-                integral = Math.max(-maxIntegral, Math.min(maxIntegral, integral));
-            }
             double derivative = -(rpmFiltered - lastRpm) / dt;
             lastRpm = rpmFiltered;
 
             double t = timer.seconds();
             // Cuando el shooter llega a sus RPM (o a los SPINUP_MAX_S, si no llega), espera
-            // FEED_DELAY_S y ahí entra el intake.
+            // FEED_DELAY_S y ahí puede entrar el intake.
             if (Double.isNaN(feedStart)
                     && (rpmFiltered >= rpm - RPM_READY_TOLERANCE || t >= SPINUP_MAX_S)) {
                 feedStart = t + FEED_DELAY_S;
             }
-            boolean feeding = !Double.isNaN(feedStart) && t >= feedStart;
+            boolean started = !Double.isNaN(feedStart) && t >= feedStart;
 
-            double power = (kV * rpm + kS + (feeding ? INTAKE_LOAD_FF : 0.0))
-                    + kP * error + kI * integral + kD * derivative;
-            power *= 12.0 / Math.max(battery.getVoltage(), 8.0);
+            // Recuperación con potencia máxima tras un tiro (solo ya disparando).
+            if (!started) {
+                recovering = false;
+            } else if (!recovering && rpmFiltered < rpm * (1.0 - RECOVERY_ENTER_FRACTION)) {
+                recovering = true;
+            } else if (recovering && rpmFiltered >= rpm * (1.0 - RECOVERY_EXIT_FRACTION)) {
+                recovering = false;
+            }
+            // Pausa del intake mientras se recupera.
+            if (!started) {
+                feedPaused = false;
+            } else if (!feedPaused && rpmFiltered < rpm * (1.0 - FEED_PAUSE_FRACTION)) {
+                feedPaused = true;
+            } else if (feedPaused && rpmFiltered >= rpm * (1.0 - FEED_RESUME_FRACTION)) {
+                feedPaused = false;
+            }
+            boolean feeding = started && !feedPaused;
+            if (feeding) {
+                fedTime += dt;
+            }
+
+            // El integrador se congela en recuperación (evita que luego se pase).
+            if (!recovering && Math.abs(error) < 150.0) {
+                integral += error * dt;
+                double maxIntegral = MAX_INTEGRAL_POWER / kI;
+                integral = Math.max(-maxIntegral, Math.min(maxIntegral, integral));
+            }
+            double power;
+            if (recovering) {
+                power = 1.0;
+            } else {
+                power = (kV * rpm + kS + (started ? INTAKE_LOAD_FF : 0.0))
+                        + kP * error + kI * integral + kD * derivative;
+                power *= 12.0 / Math.max(battery.getVoltage(), 8.0);
+            }
             shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
 
-            telemetry.addData("Paso", "Disparando (%.1f s)", t);
-            telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM", rpm, rpmFiltered);
-            telemetry.addData("Intake", feeding ? "ALIMENTANDO" : "esperando a que llegue a las RPM");
+            telemetry.addData("Paso", "Disparando (%.1f s, alimentado %.1f de %.1f s)", t, fedTime, INTAKE_TIME_S);
+            telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM%s", rpm, rpmFiltered,
+                    recovering ? " (RECUPERANDO)" : "");
+            telemetry.addData("Intake", !started ? "esperando a que llegue a las RPM"
+                    : feedPaused ? "EN PAUSA (recuperando)" : "ALIMENTANDO");
             addPoseTelemetry();
             telemetry.update();
         }
