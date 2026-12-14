@@ -40,6 +40,7 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double INTAKE_TIME_S = 4.0;
     private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
     private static final double SPINUP_MAX_S = 3.0;        // si no llega en este tiempo, alimenta igual
+    private static final double FEED_DELAY_S = 0.5;        // espera tras llegar a las RPM antes del intake
     // Cuántas veces se hace el tramo final (agarrar pelotas + avance + disparo).
     private static final int FINAL_CYCLES = 2;
     // Potencia del intake para alimentar al shooter (positivo = "agarrar", como R1 en el TeleOp).
@@ -240,7 +241,7 @@ public class AutoPinpointBase extends LinearOpMode {
         shootAndFeed(robot, FINAL_SHOOT_RPM);
     }
 
-    /** Sube el shooter a rpm; en cuanto llega, el intake alimenta INTAKE_TIME_S y termina. */
+    /** Sube el shooter a rpm; al llegar espera FEED_DELAY_S, el intake alimenta INTAKE_TIME_S y termina. */
     private void shootAndFeed(Robot robot, double rpm) {
         ElapsedTime timer = new ElapsedTime();
         double feedStart = Double.NaN; // momento en que el shooter llegó a sus RPM
@@ -270,12 +271,13 @@ public class AutoPinpointBase extends LinearOpMode {
             shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
 
             double t = timer.seconds();
-            // El intake entra en cuanto el shooter llega a sus RPM (o a los SPINUP_MAX_S, si no llega).
+            // Cuando el shooter llega a sus RPM (o a los SPINUP_MAX_S, si no llega), espera
+            // FEED_DELAY_S y ahí entra el intake.
             if (Double.isNaN(feedStart)
                     && (rpmFiltered >= rpm - RPM_READY_TOLERANCE || t >= SPINUP_MAX_S)) {
-                feedStart = t;
+                feedStart = t + FEED_DELAY_S;
             }
-            boolean feeding = !Double.isNaN(feedStart);
+            boolean feeding = !Double.isNaN(feedStart) && t >= feedStart;
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
 

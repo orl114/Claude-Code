@@ -34,7 +34,8 @@ import java.util.List;
  * Gamepad 2: dpad derecha/izquierda = RPM +/- 25, X = apagar shooter,
  *            LB/RB = elegir parámetro del ajuste en vivo, Y/A = subirlo/bajarlo,
  *            stick der. = torreta a mano (mientras lo mueves), dpad abajo = centrar torreta,
- *            dpad arriba = invertir el sentido de la torreta (si apunta al revés).
+ *            dpad arriba = activar/desactivar la torreta (desactivada se queda quieta, pero
+ *            sigue sabiendo dónde está la Hive: al activarla apunta directo).
  */
 @TeleOp(name = "LimelightTurretR_Pinpoint", group = "TeleOp")
 public class DriveIntakeSlideRPinpoint extends LinearOpMode {
@@ -219,6 +220,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         boolean lastDpadLeft = false;
 
         boolean lastDpadUp = false;
+        boolean turretEnabled = true;
         double goodX = 0.0, goodY = 0.0, goodHeading = 0.0;
         boolean poseOk = false;
         aimer.start();
@@ -256,14 +258,19 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 2. TORRETA (apunta a la Hive con la odometría)
             // =========================================================
+            // dpad arriba: activa/desactiva el apuntado. La odometría y la corrección de la
+            // Limelight se siguen actualizando siempre, así que al activarla apunta directo.
             boolean dpadUp = gamepad2.dpad_up;
             if (dpadUp && !lastDpadUp) {
-                aimer.flipSign();
+                turretEnabled = !turretEnabled;
             }
             lastDpadUp = dpadUp;
 
             double manualTurret = Math.abs(gamepad2.right_stick_x) > 0.1
                     ? gamepad2.right_stick_x * MANUAL_TURRET_POWER : Double.NaN;
+            if (!turretEnabled && Double.isNaN(manualTurret)) {
+                manualTurret = 0.0; // desactivada: quieta (el stick la sigue moviendo a mano)
+            }
             aimer.update(pinpoint != null && poseOk, odomX, odomY, headingDeg, chassisTurnDps,
                     manualTurret, gamepad2.dpad_down);
 
@@ -480,7 +487,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 double distToHiveIn = Math.hypot(GOAL_X_IN - odomX, GOAL_Y_IN - odomY);
                 telemetry.addData("DISTANCIA A LA HIVE / RPM", "%.2f m  /  %.0f RPM",
                         distToHiveIn * 0.0254, targetRPM);
-                telemetry.addData("Torreta", aimer.getMode());
+                telemetry.addData("Torreta (dpad arriba activa/desactiva)",
+                        turretEnabled ? aimer.getMode() : "DESACTIVADA (sigue la Hive en memoria)");
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", aimer.getAngle(), aimer.getTarget());
                 telemetry.addData("Limelight", aimer.getLimelightStatus());
                 telemetry.addData("Corrección Limelight / último error", "%.1f° / %s", aimer.getCorrection(),
@@ -497,7 +505,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         lastShooterPower, shooter.getVelocity());
                 telemetry.addData("Ajuste en vivo (LB/RB elige, Y sube, A baja)",
                         "%s = %.6f", TUNABLE_NAMES[tunableIndex], getTunableValue(tunableIndex));
-                telemetry.addData("Sentido torreta (dpad arriba invierte)", aimer.isInverted() ? "invertido" : "normal");
                 telemetry.update();
                 telemetryTimer.reset();
             }
