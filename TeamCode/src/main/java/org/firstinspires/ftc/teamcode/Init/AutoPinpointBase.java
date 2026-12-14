@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * Autónomo base:
  * 1. Shooter sube a 750 RPM; al llegar, el intake alimenta 4 s.
- * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la derecha.
+ * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la izquierda.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
  *    poquito y lento hacia donde ve y regresa (agarrar pelotas); avanza hacia donde ve con el
  *    intake prendido; el shooter sube a 825 RPM y al llegar el intake alimenta 4 s.
@@ -53,7 +53,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Punto 1: diagonal adelante-IZQUIERDA (Y positiva), GIRANDO a la vez hasta TURN1_HEADING
     // (llega ya girado).
     private static final double P1_X = 31.0,  P1_Y = 20.0;    // antes -20: iba a la derecha
-    private static final double TURN1_HEADING = -90.0;   // 90° a la derecha
+    private static final double TURN1_HEADING = 90.0;    // 90° a la izquierda (antes -90, a la derecha)
     // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve (agarrar pelotas) y regresa a P1.
     private static final double PUSH_FORWARD_IN = 6.0;
     private static final double PUSH_MAX_POWER = 0.3;    // lento
@@ -188,8 +188,8 @@ public class AutoPinpointBase extends LinearOpMode {
 
         // ===== 2. Recorrido con el Pinpoint =====
         if (pinpoint != null) {
-            // Diagonal girando al mismo tiempo: llega a P1 ya viendo 90° a la derecha.
-            driveTo(P1_X, P1_Y, TURN1_HEADING, "1. Diagonal girando 90° a la derecha");
+            // Diagonal girando al mismo tiempo: llega a P1 ya viendo 90° a la izquierda.
+            driveTo(P1_X, P1_Y, TURN1_HEADING, "1. Diagonal girando 90° a la izquierda");
 
             for (int cycle = 1; cycle <= FINAL_CYCLES; cycle++) {
                 if (cycle > 1) {
