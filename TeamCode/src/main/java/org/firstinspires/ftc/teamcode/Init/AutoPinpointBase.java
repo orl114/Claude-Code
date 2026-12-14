@@ -21,7 +21,7 @@ import java.util.List;
  * 1. Shooter sube a 710 RPM; al llegar, el intake alimenta 4 s.
  * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la izquierda.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
- *    poquito y lento hacia donde ve; luego, sin girar, se va hacia el FONDO de la cancha
+ *    poquito y lento hacia donde ve con el intake prendido; luego, sin girar, se va hacia el FONDO de la cancha
  *    (hacia la pelota roja) con el intake prendido; el shooter sube a 825 RPM y al llegar el
  *    intake alimenta 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
@@ -228,13 +228,14 @@ public class AutoPinpointBase extends LinearOpMode {
 
         double px = P1_X + PUSH_FORWARD_IN * cos;
         double py = P1_Y + PUSH_FORWARD_IN * sin;
+        // Intake prendido desde aquí: al avanzar poquito y al ir hacia la pelota roja.
+        robot.mI1.setPower(FINAL_INTAKE_POWER);
+        robot.mI2.setPower(FINAL_INTAKE_POWER);
         driveMaxPower = PUSH_MAX_POWER;
-        driveTo(px, py, TURN1_HEADING, c + "adelante poquito y lento");
+        driveTo(px, py, TURN1_HEADING, c + "adelante poquito y lento (intake)");
         driveMaxPower = DRIVE_MAX_POWER;
 
         // Hacia el fondo de la cancha (X positiva), sin girar, hasta la pelota roja.
-        robot.mI1.setPower(FINAL_INTAKE_POWER);
-        robot.mI2.setPower(FINAL_INTAKE_POWER);
         driveTo(px + BALL_RUN_IN, py, TURN1_HEADING, c + "hacia la pelota roja del fondo (intake)");
         robot.mI1.setPower(0.0);
         robot.mI2.setPower(0.0);
