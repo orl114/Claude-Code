@@ -91,9 +91,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     private final double ENCODER_CPR = 28.0;
     private final double ULTRA_RATIO = 2.89;
+    // Bandas: polea de 32 dientes en el motor y de 31 en la flywheel. La flywheel gira 32/31
+    // veces lo que el motor, así que las RPM que se miden y se piden son las de la FLYWHEEL.
+    private final double MOTOR_PULLEY_TEETH = 32.0;
+    private final double FLYWHEEL_PULLEY_TEETH = 31.0;
 
     private double kS = 0.08;
-    private double kV = 0.000488;
+    private double kV = 0.000473;  // feedforward por RPM de flywheel (antes 0.000488 por RPM de motor)
     private double kP = 0.0050;
     private double kI = 0.0010;
     private double kD = 0.00002;
@@ -539,6 +543,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         // Valor absoluto: si el encoder cuenta al revés que la potencia, la velocidad sale negativa
         // y el PID creería que el shooter está parado y le daría todo.
         double ticksPerSec = Math.abs(shooter.getVelocity());
-        return (ticksPerSec / ENCODER_CPR) * 60.0 / ULTRA_RATIO;
+        return (ticksPerSec / ENCODER_CPR) * 60.0 / ULTRA_RATIO
+                * MOTOR_PULLEY_TEETH / FLYWHEEL_PULLEY_TEETH;
     }
 }

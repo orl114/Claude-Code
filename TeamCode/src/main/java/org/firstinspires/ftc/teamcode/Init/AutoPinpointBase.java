@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Autónomo base:
- * 1. Shooter sube a 730 RPM; al llegar, el intake alimenta 4 s.
+ * 1. Shooter sube a 715 RPM; al llegar, el intake alimenta 4 s.
  * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la izquierda.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
  *    poquito y lento hacia donde ve con el intake prendido; luego, sin girar, se va hacia el FONDO de la cancha
@@ -35,7 +35,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
     // Cada disparo: el shooter sube a sus RPM y, en cuanto llega, el intake alimenta INTAKE_TIME_S.
-    private static final double SHOOT_RPM = 730.0;         // disparo del inicio
+    private static final double SHOOT_RPM = 715.0;         // disparo del inicio
     private static final double FINAL_SHOOT_RPM = 825.0;   // disparos después de agarrar pelotas
     private static final double INTAKE_TIME_S = 4.0;
     private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
@@ -106,8 +106,12 @@ public class AutoPinpointBase extends LinearOpMode {
     // ===== Shooter (mismo control que en el TeleOp) =====
     private static final double ENCODER_CPR = 28.0;
     private static final double ULTRA_RATIO = 2.89;
+    // Bandas: polea de 32 dientes en el motor y de 31 en la flywheel. La flywheel gira 32/31
+    // veces lo que el motor, así que las RPM que se miden y se piden son las de la FLYWHEEL.
+    private static final double MOTOR_PULLEY_TEETH = 32.0;
+    private static final double FLYWHEEL_PULLEY_TEETH = 31.0;
     private static final double kS = 0.08;
-    private static final double kV = 0.000488;
+    private static final double kV = 0.000473;  // feedforward por RPM de flywheel (antes 0.000488 por RPM de motor)
     private static final double kP = 0.0050;
     private static final double kI = 0.0010;
     private static final double kD = 0.00002;
@@ -186,7 +190,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
         aimer.start();
 
-        // ===== 1. Disparo: shooter a 730 RPM; al llegar, intake 4 s =====
+        // ===== 1. Disparo: shooter a 715 RPM; al llegar, intake 4 s =====
         shootAndFeed(robot, SHOOT_RPM);
 
         // ===== 2. Recorrido con el Pinpoint =====
@@ -488,6 +492,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
     private double getRPM() {
         double ticksPerSec = Math.abs(shooter.getVelocity());
-        return (ticksPerSec / ENCODER_CPR) * 60.0 / ULTRA_RATIO;
+        return (ticksPerSec / ENCODER_CPR) * 60.0 / ULTRA_RATIO
+                * MOTOR_PULLEY_TEETH / FLYWHEEL_PULLEY_TEETH;
     }
 }
