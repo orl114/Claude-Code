@@ -18,11 +18,11 @@ import java.util.List;
 
 /**
  * Autónomo base:
- * 1. Shooter sube a 715 RPM; al llegar, el intake alimenta 4 s.
+ * 1. Shooter sube a 738 RPM de flywheel (715 de motor); al llegar, el intake alimenta 4 s.
  * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la izquierda.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
  *    poquito y lento hacia donde ve con el intake prendido; luego, sin girar, se va hacia el FONDO de la cancha
- *    (hacia la pelota roja) con el intake prendido; el shooter sube a 825 RPM y al llegar el
+ *    (hacia la pelota roja) con el intake prendido; el shooter sube a 852 RPM de flywheel (825 de motor) y al llegar el
  *    intake alimenta 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
  * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
@@ -35,8 +35,10 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
     // Cada disparo: el shooter sube a sus RPM y, en cuanto llega, el intake alimenta INTAKE_TIME_S.
-    private static final double SHOOT_RPM = 715.0;         // disparo del inicio
-    private static final double FINAL_SHOOT_RPM = 825.0;   // disparos después de agarrar pelotas
+    // RPM de la FLYWHEEL (poleas 32/31). Equivalen a 715 y 825 RPM del motor, los valores que
+    // se probaron antes de contar las poleas: RPM flywheel = RPM motor × 32 / 31.
+    private static final double SHOOT_RPM = 738.0;         // disparo del inicio (= 715 de motor)
+    private static final double FINAL_SHOOT_RPM = 852.0;   // después de agarrar pelotas (= 825 de motor)
     private static final double INTAKE_TIME_S = 4.0;
     private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
     private static final double SPINUP_MAX_S = 3.0;        // si no llega en este tiempo, alimenta igual
@@ -190,7 +192,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
         aimer.start();
 
-        // ===== 1. Disparo: shooter a 715 RPM; al llegar, intake 4 s =====
+        // ===== 1. Disparo: shooter a 738 RPM de flywheel; al llegar, intake 4 s =====
         shootAndFeed(robot, SHOOT_RPM);
 
         // ===== 2. Recorrido con el Pinpoint =====
