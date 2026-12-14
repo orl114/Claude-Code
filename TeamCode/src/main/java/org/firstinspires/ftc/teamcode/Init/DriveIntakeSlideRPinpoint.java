@@ -146,7 +146,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     private double targetRPM = 0.0;
 
-    private static final double INTAKE_POWER_SCALE = 0.8;
+    private static final double INTAKE_POWER_SCALE = 1.0; // 100% (antes 0.8)
 
     @Override
     public void runOpMode() {
