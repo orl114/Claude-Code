@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Autónomo base:
- * 1. Shooter sube a 750 RPM; al llegar, el intake alimenta 4 s.
+ * 1. Shooter sube a 710 RPM; al llegar, el intake alimenta 4 s.
  * 2. Con el Pinpoint: directo en diagonal adelante-IZQUIERDA girando 90° a la izquierda.
  * 3. Tramo final (se repite FINAL_CYCLES veces, regresando al final de la diagonal): avanza
  *    poquito y lento hacia donde ve; luego, sin girar, se va hacia el FONDO de la cancha
@@ -35,7 +35,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
     // Cada disparo: el shooter sube a sus RPM y, en cuanto llega, el intake alimenta INTAKE_TIME_S.
-    private static final double SHOOT_RPM = 750.0;         // disparo del inicio
+    private static final double SHOOT_RPM = 710.0;         // disparo del inicio (antes 750)
     private static final double FINAL_SHOOT_RPM = 825.0;   // disparos después de agarrar pelotas
     private static final double INTAKE_TIME_S = 4.0;
     private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
@@ -186,7 +186,7 @@ public class AutoPinpointBase extends LinearOpMode {
 
         aimer.start();
 
-        // ===== 1. Disparo: shooter a 750 RPM; al llegar, intake 4 s =====
+        // ===== 1. Disparo: shooter a 710 RPM; al llegar, intake 4 s =====
         shootAndFeed(robot, SHOOT_RPM);
 
         // ===== 2. Recorrido con el Pinpoint =====
