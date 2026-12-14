@@ -436,9 +436,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 integralSum = 0.0;
                 recovering = false;
             } else {
-                // Potencia máxima SOLO para recuperar la caída de un disparo real (ráfaga activa), y
+                // Potencia máxima para recuperar la caída de un disparo (ráfaga o intake metiendo), y
                 // solo hasta el objetivo BASE. El último tramo hacia el objetivo con boost lo hace el PID.
-                if (!burstActive) {
+                // También mientras el intake mete pelotas (R1/R2): así recupera en cada pelota
+                // aunque la caída no alcance a contar como "disparo" de ráfaga.
+                if (!burstActive && !intakeFeeding) {
                     recovering = false;
                 } else if (!recovering && currentRPM < targetRPM * (1.0 - RECOVERY_ENTER_FRACTION)) {
                     recovering = true;
