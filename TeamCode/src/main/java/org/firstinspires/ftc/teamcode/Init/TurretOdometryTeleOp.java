@@ -47,8 +47,9 @@ public class TurretOdometryTeleOp extends LinearOpMode {
             GoBildaPinpointDriver.EncoderDirection.FORWARD;
 
     // ===== Torreta =====
-    // Motor goBILDA 5203 de 1150 RPM (145.1 ticks por vuelta) con engranes 120T/24T = 5:1.
-    private static final double TICKS_PER_DEGREE = 145.1 * 5.0 / 360.0; // ≈ 2.02
+    // Motor goBILDA 5203 de 312 RPM (537.7 ticks por vuelta) con engranes 120T/24T = 5:1.
+    // Antes era de 1150 RPM (145.1 ticks). Velocidad máxima de la torreta: 312/5 = 62 RPM ≈ 374°/s.
+    private static final double TICKS_PER_DEGREE = 537.7 * 5.0 / 360.0; // ≈ 7.47
     // true = con potencia positiva la torreta gira a la DERECHA (horario visto desde arriba).
     // Si apunta al lado contrario, se invierte en vivo con dpad arriba (gamepad 2).
     private static final boolean TURRET_POSITIVE_IS_CLOCKWISE = true;
@@ -57,8 +58,8 @@ public class TurretOdometryTeleOp extends LinearOpMode {
     private static final double MAX_ANGLE_DEG = 330.0;  // corte de potencia (seguridad)
 
     private static final double KP = 0.010;    // potencia por grado de error
-    private static final double KF = 0.0007;   // potencia por °/s que debe girar (~1 / vel. máxima)
-    private static final double KD = 0.001;    // potencia por °/s de diferencia de velocidad
+    private static final double KF = 0.0027;   // potencia por °/s que debe girar (~1 / vel. máxima)
+    private static final double KD = 0.003;    // potencia por °/s de diferencia de velocidad
     private static final double MAX_VELOCITY_TERM = 0.3;
     private static final double DEADZONE_DEG = 1.0;
     private static final double MIN_POWER = 0.04;      // para vencer la fricción estando quieta
