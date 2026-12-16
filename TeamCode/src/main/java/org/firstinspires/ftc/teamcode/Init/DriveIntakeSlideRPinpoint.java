@@ -118,14 +118,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private double shooterRpmFiltered = 0.0;
     private static final double SHOOTER_RPM_FILTER = 0.4;
 
-    // Separación automática de pelotas: con el shooter prendido, si un tiro baja las RPM más de
-    // FEED_PAUSE_FRACTION, el intake se PAUSA hasta que el shooter vuelva a quedar a menos de
-    // FEED_RESUME_FRACTION del objetivo. Así cada pelota sale con la flywheel recuperada, aunque
-    // vengan pegadas.
-    private static final double FEED_PAUSE_FRACTION = 0.04;
-    private static final double FEED_RESUME_FRACTION = 0.015;
-    private boolean feedPaused = false;
-
     private double integralSum = 0.0;
     private double maxIntegralPowerContribution = 0.25;
     private double lastRPM = 0.0; // derivada sobre la medición
@@ -299,14 +291,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // ¿El intake está metiendo pelotas? (R1 = los dos motores, R2 = solo mI1)
             boolean intakeFeeding = targetRPM > 0
                     && (gamepad1.right_bumper || gamepad1.right_trigger > 0.2);
-            // Pausa del intake mientras la flywheel se recupera de un tiro.
-            if (targetRPM <= 0) {
-                feedPaused = false;
-            } else if (!feedPaused && currentRPM < targetRPM * (1.0 - FEED_PAUSE_FRACTION)) {
-                feedPaused = true;
-            } else if (feedPaused && currentRPM >= targetRPM * (1.0 - FEED_RESUME_FRACTION)) {
-                feedPaused = false;
-            }
 
             double error = targetRPM - currentRPM;
             double dt = pidTimer.seconds();
@@ -389,13 +373,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 mi1Power = -1.0 * INTAKE_POWER_SCALE;
             }
 
-            // Con el shooter prendido, si la flywheel se está recuperando de un tiro, el intake
-            // espera (solo cuando va hacia adentro; soltar con L1/L2 funciona siempre).
-            if (targetRPM > 0 && feedPaused) {
-                if (mi1Power > 0) mi1Power = 0.0;
-                if (mi2Power > 0) mi2Power = 0.0;
-            }
-
             robot.mI1.setPower(mi1Power);
             robot.mI2.setPower(mi2Power);
 
@@ -425,8 +402,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
-                telemetry.addData("Intake al shooter", !intakeFeeding ? "no"
-                        : feedPaused ? "EN PAUSA (esperando que se recupere la flywheel)" : "SÍ");
+                telemetry.addData("Intake al shooter", intakeFeeding ? "SÍ" : "no");
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
                 telemetry.addData("Shooter potencia / ticks/s", "%.2f / %.0f",
                         lastShooterPower, shooter.getVelocity());
