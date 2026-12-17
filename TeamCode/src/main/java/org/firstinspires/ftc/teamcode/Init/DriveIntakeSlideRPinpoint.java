@@ -22,8 +22,7 @@ import java.util.List;
 
 /**
  * TeleOp principal: chasis field-centric, torreta que apunta a la Hive con la odometría
- * (goBILDA Pinpoint) y la Limelight corrigiendo sus pequeños errores, shooter con PID
- * e intake de dos motores.
+ * (goBILDA Pinpoint), shooter con PID e intake de dos motores.
  *
  * Antes de dar INIT: torreta apuntando AL FRENTE (ahí se pone su cero).
  * La torreta llega hasta 90° a la izquierda y 270° a la derecha.
@@ -70,7 +69,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     public static double Intake_recovery = 0.65;
 
     // =====================================================================
-    // TORRETA: la lógica (odometría + Limelight + límites 90° izq. / 270° der.) está en
+    // TORRETA: la lógica (odometría + límites 90° izq. / 270° der.) está en
     // TurretAimer.java, la misma que usa el autónomo.
     // =====================================================================
     private static final double MANUAL_TURRET_POWER = 0.3;
@@ -90,7 +89,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Tope (gamepad 1): B lo abre y lo cierra.
     private static final String TOPE_NAME = "tope";
     public static double TOPE_CERRADO = 0.0;
-    public static double TOPE_ABIERTO = 0.5;
+    public static double TOPE_ABIERTO = 0.18;
 
     // =====================================================================
     // CHASIS
@@ -187,8 +186,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             telemetry.addLine("!! Odometría NO ENCONTRADA: agrega el goBILDA Pinpoint a la configuración.");
             telemetry.addLine("   Sin ella la torreta solo se mueve a mano.");
         }
-        telemetry.addLine(aimer.hasLimelight() ? "Limelight ENCONTRADA (corrige la odometría)"
-                : "!! Limelight NO ENCONTRADA (nombre \"limelight\"): se apunta solo con odometría.");
         if (empuje1 == null) {
             telemetry.addLine("!! Servo \"" + EMPUJE1_NAME + "\" NO ENCONTRADO.");
         }
@@ -261,8 +258,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 2. TORRETA (apunta a la Hive con la odometría)
             // =========================================================
-            // dpad arriba: activa/desactiva el apuntado. La odometría y la corrección de la
-            // Limelight se siguen actualizando siempre, así que al activarla apunta directo.
+            // dpad arriba: activa/desactiva el apuntado. La odometría se sigue actualizando
+            // siempre, así que al activarla apunta directo.
             boolean dpadUp = gamepad2.dpad_up;
             if (dpadUp && !lastDpadUp) {
                 turretEnabled = !turretEnabled;
@@ -380,7 +377,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 // Recalibra el frente: SOLO con el robot viendo hacia donde arrancó.
                 pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, odomX, odomY, AngleUnit.DEGREES, 0));
                 headingDeg = 0.0;
-                aimer.resetCorrection(); // la odometría quedó recalibrada: se vuelve a aprender
             }
             double hRad = Math.toRadians(headingDeg);
             double fieldFwd = -gamepad1.left_stick_y * driveScale;  // adelante del campo
@@ -431,9 +427,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 telemetry.addData("Torreta (dpad arriba activa/desactiva)",
                         turretEnabled ? aimer.getMode() : "DESACTIVADA (sigue la Hive en memoria)");
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", aimer.getAngle(), aimer.getTarget());
-                telemetry.addData("Limelight", aimer.getLimelightStatus());
-                telemetry.addData("Corrección Limelight / último error", "%.1f° / %s", aimer.getCorrection(),
-                        Double.isNaN(aimer.getLastError()) ? "-" : String.format("%.1f°", aimer.getLastError()));
                 telemetry.addData("Empuje 1 / Empuje 2 (Y / X)", "%s / %s",
                         empuje1 != null ? String.format("%.2f", empuje1.getPosition()) : "-",
                         empuje2 != null ? String.format("%.2f", empuje2.getPosition()) : "-");

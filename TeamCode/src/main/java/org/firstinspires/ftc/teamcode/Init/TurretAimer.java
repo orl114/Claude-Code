@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.Init;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -10,8 +8,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 /**
- * Torreta que apunta sola a la Hive con la odometría (Pinpoint), con la Limelight corrigiendo
- * los pequeños errores. La usan el TeleOp y el autónomo, así las dos se comportan igual.
+ * Torreta que apunta sola a la Hive con la odometría (Pinpoint). La usan el TeleOp y el
+ * autónomo, así las dos se comportan igual.
  *
  * Torreta AL FRENTE al dar INIT: ahí se pone su cero.
  * Alcance: LIMIT_LEFT_DEG hacia la izquierda y LIMIT_RIGHT_DEG hacia la derecha.
@@ -46,20 +44,8 @@ public class TurretAimer {
     private static final double SOFT_START_S = 1.0;     // la potencia máxima sube en este tiempo
     private static final double SOFT_START_POWER = 0.3; // potencia máxima al arrancar
 
-    // ===== Limelight (corrige los pequeños errores de la odometría) =====
-    // La cámara va en la torreta. Pipelines 0, 1 y 2 (ya configurados en la cámara): si no ve el
-    // tag, cambia al siguiente.
-    private static final int LL_PIPELINE_COUNT = 3;
-    private static final double LL_SWITCH_S = 0.3;       // tiempo sin ver el tag antes de cambiar
-    private static final double LL_GAIN = 0.10;          // qué tanto aprende de cada imagen
-    private static final double LL_GATE_DEG = 15.0;      // si el error es mayor, no le cree
-    private static final double LL_MAX_CORRECTION_DEG = 10.0;
-    private static final double LL_MAX_CHASSIS_TURN_DPS = 60.0;  // solo aprende si el robot gira lento
-    private static final double LL_MAX_TURRET_DPS = 120.0;       // y la torreta no va rápida
-    private static final int HISTORY_SIZE = 64;          // vueltas guardadas para compensar el retraso
 
     private final DcMotorEx turret;
-    private final Limelight3A limelight;
     private final double goalX, goalY;
 
     private double turretSign = TURRET_POSITIVE_IS_CLOCKWISE ? -1.0 : 1.0;
@@ -71,20 +57,9 @@ public class TurretAimer {
     private double turretTarget = 0.0;
     private String mode = "-";
 
-    private double llCorrection = 0.0;
-    private double llLastError = Double.NaN;
-    private String llStatus;
-    private int llPipeline = 0;
-    private final double[] histTime = new double[HISTORY_SIZE];
-    private final double[] histTurret = new double[HISTORY_SIZE];
-    private final double[] histOdomTarget = new double[HISTORY_SIZE];
-    private int histCount = 0;
-    private int histHead = 0;
 
-    private final ElapsedTime clock = new ElapsedTime();
     private final ElapsedTime loopTimer = new ElapsedTime();
     private final ElapsedTime startTimer = new ElapsedTime();
-    private final ElapsedTime llSearchTimer = new ElapsedTime();
 
     /** goalX/goalY: posición de la Hive en pulgadas, respecto a donde arranca el robot. */
     public TurretAimer(HardwareMap hardwareMap, double goalX, double goalY) {
@@ -97,38 +72,18 @@ public class TurretAimer {
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         turret.setPower(0.0);
 
-        limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
-        if (limelight != null) {
-            limelight.pipelineSwitch(0);
-            limelight.setPollRateHz(100);
-            limelight.start();
-        }
-        llStatus = limelight == null ? "sin cámara" : "buscando el tag";
-    }
-
-    public boolean hasLimelight() {
-        return limelight != null;
     }
 
     /** Llamar justo después de waitForStart(). */
     public void start() {
-        clock.reset();
         loopTimer.reset();
         startTimer.reset();
-        llSearchTimer.reset();
     }
 
     /** Invierte el sentido de apuntado (por si apunta al lado contrario). */
     public void flipSign() {
         turretSign = -turretSign;
         haveLastTarget = false; // el objetivo cambia de lado: no medir un "salto" como velocidad
-        resetCorrection();      // la corrección aprendida era para el otro sentido
-    }
-
-    /** Borra la corrección de la Limelight (p. ej., al recalibrar la odometría). */
-    public void resetCorrection() {
-        llCorrection = 0.0;
-        histCount = 0;
     }
 
     /**
@@ -141,26 +96,15 @@ public class TurretAimer {
                        double manualPower, boolean center) {
         double loopDt = Math.max(loopTimer.seconds(), 1e-3);
         loopTimer.reset();
-        if (!isFinite(chassisTurnDps)) chassisTurnDps = 999.0; // dato inválido: no aprender
 
         turretAngle = turret.getCurrentPosition() / TICKS_PER_DEGREE;
         turretRate += 0.3 * (turret.getVelocity() / TICKS_PER_DEGREE - turretRate);
 
-        // Dirección a la Hive según la odometría (sin corrección), en grados de torreta.
+        // Dirección a la Hive según la odometría, en grados de torreta.
         double odomTarget = 0.0;
         if (poseOk) {
             double bearing = Math.toDegrees(Math.atan2(goalY - y, goalX - x));
             odomTarget = turretSign * AngleUnit.normalizeDegrees(bearing - headingDeg);
-        }
-        double now = clock.seconds();
-        histTime[histHead] = now;
-        histTurret[histHead] = turretAngle;
-        histOdomTarget[histHead] = odomTarget;
-        histHead = (histHead + 1) % HISTORY_SIZE;
-        histCount = Math.min(histCount + 1, HISTORY_SIZE);
-
-        if (poseOk) {
-            updateLimelight(now, chassisTurnDps);
         }
 
         double power;
@@ -178,7 +122,7 @@ public class TurretAimer {
             haveLastTarget = false;
         } else {
             mode = "APUNTANDO";
-            double rawTarget = odomTarget + llCorrection;
+            double rawTarget = odomTarget;
 
             // Qué tan rápido cambia ese ángulo (al girar o desplazarse el robot), para que la
             // torreta lo acompañe al mismo tiempo en vez de ir detrás.
@@ -239,63 +183,6 @@ public class TurretAimer {
         turret.setPower(power);
     }
 
-    private void updateLimelight(double now, double chassisTurnDps) {
-        if (limelight == null) {
-            return;
-        }
-        LLResult result = limelight.getLatestResult();
-        boolean seen = result != null && result.isValid() && result.getStaleness() <= 200
-                && result.getPipelineIndex() == llPipeline;
-        if (!seen) {
-            llStatus = "no ve el tag (pipeline " + llPipeline + ")";
-            if (llSearchTimer.seconds() > LL_SWITCH_S) {
-                llPipeline = (llPipeline + 1) % LL_PIPELINE_COUNT;
-                limelight.pipelineSwitch(llPipeline);
-                llSearchTimer.reset();
-            }
-            return;
-        }
-        llSearchTimer.reset();
-
-        // Se compara la imagen con lo que pasaba cuando se tomó, no con lo de ahora.
-        double ageS = (result.getStaleness() + result.getCaptureLatency()
-                + result.getTargetingLatency()) / 1000.0;
-        double imageTime = now - ageS;
-        int idx = -1;
-        double bestDt = Double.MAX_VALUE;
-        for (int i = 0; i < histCount; i++) {
-            int j = (histHead - 1 - i + HISTORY_SIZE) % HISTORY_SIZE;
-            double d = Math.abs(histTime[j] - imageTime);
-            if (d < bestDt) {
-                bestDt = d;
-                idx = j;
-            }
-        }
-        if (idx < 0 || bestDt > 0.1) {
-            llStatus = "imagen muy vieja";
-            return;
-        }
-        double turretAtImage = histTurret[idx];
-        double odomAtImage = histOdomTarget[idx];
-        // Dirección real de la Hive (en grados de torreta) y error de la odometría.
-        double realTarget = turretAtImage - turretSign * result.getTx();
-        double odomError = AngleUnit.normalizeDegrees(realTarget - odomAtImage);
-        llLastError = odomError;
-        boolean steady = Math.abs(chassisTurnDps) < LL_MAX_CHASSIS_TURN_DPS
-                && Math.abs(turretRate) < LL_MAX_TURRET_DPS;
-        if (!isFinite(odomError)) {
-            llStatus = "dato inválido, ignorado";
-        } else if (Math.abs(odomError) > LL_GATE_DEG) {
-            llStatus = String.format("error muy grande (%.1f°), ignorado", odomError);
-        } else if (!steady) {
-            llStatus = "ve el tag (esperando que se calme)";
-        } else {
-            llCorrection += LL_GAIN * (odomError - llCorrection);
-            llCorrection = clamp(llCorrection, LL_MAX_CORRECTION_DEG);
-            llStatus = "CORRIGIENDO (pipeline " + llPipeline + ")";
-        }
-    }
-
     public void stop() {
         turret.setPower(0.0);
     }
@@ -303,9 +190,6 @@ public class TurretAimer {
     public String getMode() { return mode; }
     public double getAngle() { return turretAngle; }
     public double getTarget() { return turretTarget; }
-    public String getLimelightStatus() { return llStatus; }
-    public double getCorrection() { return llCorrection; }
-    public double getLastError() { return llLastError; }
     public boolean isInverted() { return turretSign > 0 == TURRET_POSITIVE_IS_CLOCKWISE; }
 
     private static boolean isFinite(double v) {

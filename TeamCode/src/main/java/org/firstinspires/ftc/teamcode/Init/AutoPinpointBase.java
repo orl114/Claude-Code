@@ -26,7 +26,7 @@ import java.util.List;
  *    (hacia la pelota roja) con el intake prendido; el shooter sube a 852 RPM de flywheel (825 de motor) y al llegar el
  *    intake alimenta 4 s.
  * Todo el tiempo la torreta apunta sola a la Hive, con la misma lógica que el TeleOp
- * (TurretAimer: odometría + Limelight, 90° a la izquierda y 270° a la derecha).
+ * (TurretAimer: odometría, 90° a la izquierda y 270° a la derecha).
  *
  * El recorrido son COORDENADAS del Pinpoint (puntos abajo), medidas desde donde arranca
  * el robot (X = hacia su frente, Y = hacia su izquierda). Al terminar muestra su posición final.
@@ -548,7 +548,6 @@ public class AutoPinpointBase extends LinearOpMode {
     private void addPoseTelemetry() {
         telemetry.addData("Torreta", "%s (%.0f° / objetivo %.0f°)", aimer.getMode(),
                 aimer.getAngle(), aimer.getTarget());
-        telemetry.addData("Limelight", aimer.getLimelightStatus());
         if (pinpoint == null) {
             return;
         }
