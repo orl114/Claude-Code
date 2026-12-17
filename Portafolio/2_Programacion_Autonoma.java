@@ -55,4 +55,18 @@ if (feeding) {
     fedTime += dt;
 }
 
-aimTurret();
+while (opModeIsActive() && stepTimer.seconds() < STEP_TIMEOUT_S) {
+    aimTurret();
+    Pose2D pose = pinpoint.getPosition();
+}
+
+private void aimTurret() {
+    pinpoint.update();
+    Pose2D pose = pinpoint.getPosition();
+    double x = pose.getX(DistanceUnit.INCH);
+    double y = pose.getY(DistanceUnit.INCH);
+    double h = pose.getHeading(AngleUnit.DEGREES);
+    boolean ok = !Double.isNaN(x) && !Double.isNaN(y) && !Double.isNaN(h);
+    aimer.update(ok, x, y, h, pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES),
+            Double.NaN, false);
+}
