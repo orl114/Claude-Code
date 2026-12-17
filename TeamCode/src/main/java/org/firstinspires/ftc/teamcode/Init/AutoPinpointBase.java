@@ -68,7 +68,7 @@ public class AutoPinpointBase extends LinearOpMode {
     // Cada punto es a dónde va el robot (no cuánto avanza): para corregir, cambia el número.
     // Punto 1: diagonal adelante-IZQUIERDA (Y positiva), GIRANDO a la vez hasta TURN1_HEADING
     // (llega ya girado).
-    private static final double P1_X = 38.0,  P1_Y = 27.0;    // antes 34 / 23: le faltaba diagonal
+    private static final double P1_X = 44.0,  P1_Y = 31.0;    // antes 38 / 27: le faltaba diagonal
     private static final double TURN1_HEADING = 90.0;    // 90° a la izquierda (antes -90, a la derecha)
     // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve.
     private static final double PUSH_FORWARD_IN = 6.0;
@@ -88,23 +88,23 @@ public class AutoPinpointBase extends LinearOpMode {
     // P empuja hacia el objetivo, I quita el error que queda al final por la fricción, y
     // D frena antes de llegar usando la velocidad real que mide el Pinpoint (no se pasa).
     // KS es un empujón mínimo para que el robot no se quede atorado a unos centímetros.
-    private static final double DRIVE_KP = 0.08;          // potencia por pulgada de error
+    private static final double DRIVE_KP = 0.12;          // potencia por pulgada de error (antes 0.08)
     private static final double DRIVE_KI = 0.02;          // potencia por pulgada·segundo acumulada
-    private static final double DRIVE_KD = 0.012;        // frenado por pulgada/segundo de velocidad
+    private static final double DRIVE_KD = 0.018;        // frenado por pulgada/segundo de velocidad
     private static final double DRIVE_KS = 0.06;
-    private static final double DRIVE_MAX_POWER = 0.9;    // antes 0.6: iba muy lento
+    private static final double DRIVE_MAX_POWER = 1.0;    // potencia completa (antes 0.9)
     private static final double DRIVE_I_ZONE_IN = 6.0;    // la I solo acumula ya cerca del objetivo
     private static final double DRIVE_I_MAX_POWER = 0.15;
-    private static final double TURN_KP = 0.015;          // potencia por grado de error
+    private static final double TURN_KP = 0.02;          // potencia por grado de error
     private static final double TURN_KI = 0.01;           // potencia por grado·segundo acumulado
-    private static final double TURN_KD = 0.0015;         // frenado por grado/segundo de giro
+    private static final double TURN_KD = 0.002;         // frenado por grado/segundo de giro
     private static final double TURN_KS = 0.06;
-    private static final double TURN_MAX_POWER = 0.7;
+    private static final double TURN_MAX_POWER = 0.9;
     private static final double TURN_I_ZONE_DEG = 15.0;
     private static final double TURN_I_MAX_POWER = 0.10;
-    private static final double POS_TOLERANCE_IN = 1.0;
-    private static final double HEADING_TOLERANCE_DEG = 2.0;
-    private static final double SETTLE_S = 0.15;        // tiempo dentro de tolerancia para dar el paso por bueno
+    private static final double POS_TOLERANCE_IN = 1.5;
+    private static final double HEADING_TOLERANCE_DEG = 3.0;
+    private static final double SETTLE_S = 0.08;        // tiempo dentro de tolerancia para dar el paso por bueno
     private static final double STEP_TIMEOUT_S = 5.0;   // si no llega en este tiempo, sigue con el siguiente
 
     // ===== Pinpoint (mismas medidas que en el TeleOp) =====
