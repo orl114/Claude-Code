@@ -57,7 +57,7 @@ shooter.setPower(0.0);
 aimer.stop();
 
 @TeleOp(name = "LimelightTurretR_Pinpoint", group = "TeleOp")
-@Autonomous(name = "Auto Base Pinpoint")
+@Autonomous(name = "Auto Base Pinpoint", group = "Auto")
 @TeleOp(name = "Tuning Shooter PID", group = "Pruebas")
 @TeleOp(name = "Prueba Llantas Chasis", group = "Pruebas")
 @TeleOp(name = "Prueba Encoder Torreta", group = "Pruebas")
