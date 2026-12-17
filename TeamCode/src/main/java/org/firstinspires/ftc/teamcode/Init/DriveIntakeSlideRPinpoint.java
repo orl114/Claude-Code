@@ -66,7 +66,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final GoBildaPinpointDriver.EncoderDirection Y_POD_DIRECTION =
             GoBildaPinpointDriver.EncoderDirection.FORWARD;
 
-    public static double Intake_recovery = 0.65;
+    // Ráfaga: las primeras SHOTS_SEGUIDOS pelotas salen seguidas (el intake no espera). Desde ahí,
+    // mientras el error pase de Intake_threshold, el intake va a Intake_recovery (0 = se detiene)
+    // hasta que la flywheel se recupera. El conteo vuelve a 0 al soltar R1/R2.
+    public static double Intake_recovery = 0.0;
+    public static int SHOTS_SEGUIDOS = 3;
+    private int shotsInBurst = 0;
+    private boolean lastDropped = false;
 
     // =====================================================================
     // TORRETA: la lógica (odometría + límites 90° izq. / 270° der.) está en
@@ -349,11 +355,18 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     integralSum = Math.min(maxIntegralSum, Math.max(-maxIntegralSum, integralSum));
                 }
 
-                if (error > Intake_threshold){
-                    INTAKE_POWER_SCALE = Intake_recovery;
-                }else {
-                    INTAKE_POWER_SCALE = 1;
+                // Cuenta los tiros de la ráfaga (cada vez que el error PASA el umbral = un tiro).
+                boolean dropped = error > Intake_threshold;
+                if (!intakeFeeding) {
+                    shotsInBurst = 0;
+                } else if (dropped && !lastDropped) {
+                    shotsInBurst++;
                 }
+                lastDropped = dropped;
+                // Espera solo antes de que el shooter llegue la primera vez (aún no hay tiros)
+                // o después de los primeros SHOTS_SEGUIDOS tiros.
+                boolean esperar = dropped && (shotsInBurst == 0 || shotsInBurst >= SHOTS_SEGUIDOS);
+                INTAKE_POWER_SCALE = esperar ? Intake_recovery : 1;
 
                 double feedForward = (kV * targetRPM) + kS;
                 double feedbackPID = (kP * error) + (kI * integralSum) + (kD * derivative);
@@ -435,6 +448,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
                 telemetry.addData("Intake al shooter", intakeFeeding ? "SÍ" : "no");
+                telemetry.addData("Tiros en la ráfaga", "%d (seguidos hasta %d)", shotsInBurst, SHOTS_SEGUIDOS);
                 telemetry.addData("Shooter listo", recovering ? "RECUPERANDO..." : (rpmEnRango ? "SÍ (RPM OK)" : "ESPERANDO..."));
                 telemetry.addData("Shooter potencia / ticks/s", "%.2f / %.0f",
                         lastShooterPower, shooter.getVelocity());
