@@ -30,7 +30,7 @@ import java.util.List;
  * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
  *
  * Gamepad 1: stick izq. = mover, stick der. = girar, A = lento,
- *            Y = servo a 0, X = servo a 0.70,
+ *            Y = servo a 0, X = servo a 0.65,
  *            BACK = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
  *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
  *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1.
@@ -71,11 +71,11 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final double MANUAL_TURRET_POWER = 0.3;
 
     // =====================================================================
-    // SERVO (gamepad 1: Y = posición 0, X = posición 0.70)
+    // SERVO (gamepad 1: Y = posición 0, X = posición 0.65)
     // =====================================================================
     private static final String SERVO_NAME = "servoEmpuje1";
     private static final double SERVO_POS_Y = 0.0;
-    private static final double SERVO_POS_X = 0.70;
+    private static final double SERVO_POS_X = 0.65;
 
     // =====================================================================
     // CHASIS
@@ -252,7 +252,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             aimer.update(pinpoint != null && poseOk, odomX, odomY, headingDeg, chassisTurnDps,
                     manualTurret, gamepad2.dpad_down);
 
-            // Servo: Y = 0, X = 0.70.
+            // Servo: Y = 0, X = 0.65.
             if (servo != null) {
                 if (gamepad1.y) {
                     servo.setPosition(SERVO_POS_Y);
@@ -397,7 +397,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 telemetry.addData("Corrección Limelight / último error", "%.1f° / %s", aimer.getCorrection(),
                         Double.isNaN(aimer.getLastError()) ? "-" : String.format("%.1f°", aimer.getLastError()));
                 if (servo != null) {
-                    telemetry.addData("Servo (Y = 0, X = 0.70)", "%.2f", servo.getPosition());
+                    telemetry.addData("Servo (Y = 0, X = 0.65)", "%.2f", servo.getPosition());
                 }
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);

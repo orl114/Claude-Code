@@ -71,7 +71,7 @@ public class AutoPinpointBase extends LinearOpMode {
     private static final double P1_X = 44.0,  P1_Y = 31.0;    // antes 38 / 27: le faltaba diagonal
     private static final double TURN1_HEADING = 90.0;    // 90° a la izquierda (antes -90, a la derecha)
     // En P1 (ya girado 90°): avanza poquito y lento hacia donde ve.
-    private static final double PUSH_FORWARD_IN = 6.0;
+    private static final double PUSH_FORWARD_IN = 12.0;   // antes 6
     private static final double PUSH_MAX_POWER = 0.3;    // lento
     // Después: sin girar, se va hacia el FONDO de la cancha (X positiva, hacia donde veía al
     // arrancar) hasta la pelota roja, con el intake prendido. 4 losetas = 96".
