@@ -30,7 +30,8 @@ import java.util.List;
  * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
  *
  * Gamepad 1: stick izq. = mover, stick der. = girar, A = lento,
- *            Y = servo a 0, X = servo a 0.65,
+ *            Y = servos de empuje (1 y 2) a su posición Y, X = servos de empuje a su posición X,
+ *            B = abrir/cerrar el tope (cada vez que se presiona),
  *            BACK = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
  *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
  *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1.
@@ -57,12 +58,16 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Pod de adelante/atrás a 5.5" del centro hacia un lado; pod de los lados a 5 cm.
     private static final double X_POD_OFFSET_MM = 139.7;
     private static final double Y_POD_OFFSET_MM = -50.0;
+
+    public static double Intake_threshold = 15;
     private static final GoBildaPinpointDriver.GoBildaOdometryPods POD_TYPE =
             GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD;
     private static final GoBildaPinpointDriver.EncoderDirection X_POD_DIRECTION =
             GoBildaPinpointDriver.EncoderDirection.FORWARD;
     private static final GoBildaPinpointDriver.EncoderDirection Y_POD_DIRECTION =
             GoBildaPinpointDriver.EncoderDirection.FORWARD;
+
+    public static double Intake_recovery = 0.65;
 
     // =====================================================================
     // TORRETA: la lógica (odometría + Limelight + límites 90° izq. / 270° der.) está en
@@ -71,11 +76,21 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final double MANUAL_TURRET_POWER = 0.3;
 
     // =====================================================================
-    // SERVO (gamepad 1: Y = posición 0, X = posición 0.65)
+    // SERVOS
     // =====================================================================
-    private static final String SERVO_NAME = "servoEmpuje1";
-    private static final double SERVO_POS_Y = 0.0;
-    private static final double SERVO_POS_X = 0.65;
+    // Servos de empuje (gamepad 1): Y = posición Y, X = posición X. Se mueven juntos.
+    // Cada uno tiene sus propias posiciones, por si el 2 va montado al revés (en ese caso usa
+    // 1 - posición). Encuentra los valores con el TeleOp "Prueba Servos".
+    private static final String EMPUJE1_NAME = "servoEmpuje1";
+    private static final double EMPUJE1_POS_Y = 0.0;
+    private static final double EMPUJE1_POS_X = 0.65;
+    private static final String EMPUJE2_NAME = "servoEmpuje2";
+    private static final double EMPUJE2_POS_Y = 0.0;
+    private static final double EMPUJE2_POS_X = 0.65;
+    // Tope (gamepad 1): B lo abre y lo cierra.
+    private static final String TOPE_NAME = "tope";
+    private static final double TOPE_CERRADO = 0.0;
+    private static final double TOPE_ABIERTO = 0.5;
 
     // =====================================================================
     // CHASIS
@@ -101,16 +116,16 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     public static double kS = 0.00002;
     public static double kV = 0.00051;  // feedforward por RPM de flywheel (antes 0.000488 por RPM de motor)
-    public static double kP = 0.0019;
-    public static double kI = 0.0;
-    public static double kD = 0.0;
+    public static double kP = 0.009;
+    public static double kI = 0.000001;
+    public static double kD = 0.000155;
 
     // Recuperación del flywheel mientras el intake mete pelotas: si las RPM caen más de ENTER
     // (fracción del objetivo), da potencia máxima hasta volver a quedar a menos de EXIT; luego
     // retoma PID + feedforward. El objetivo NO cambia: solo se recupera hasta las RPM pedidas.
     private static final double RECOVERY_ENTER_FRACTION = 0.03;
     private static final double RECOVERY_EXIT_FRACTION = 0.01;
-    private static final double RECOVERY_POWER = 1.0;
+    private static double RECOVERY_POWER = 1.0;
     private boolean recovering = false;
 
     private double lastShooterPower = 0.0; // potencia aplicada al shooter (para telemetría)
@@ -126,7 +141,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     public static double targetRPM = 0.0;
 
-    private static final double INTAKE_POWER_SCALE = 1.0; // 100% (antes 0.8)
+    private static double INTAKE_POWER_SCALE = 1.0; // 100% (antes 0.8)
 
     @Override
     public void runOpMode() {
@@ -150,7 +165,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         TurretAimer aimer = new TurretAimer(hardwareMap, GOAL_X_IN, GOAL_Y_IN);
-        Servo servo = hardwareMap.tryGet(Servo.class, SERVO_NAME);
+        Servo empuje1 = hardwareMap.tryGet(Servo.class, EMPUJE1_NAME);
+        Servo empuje2 = hardwareMap.tryGet(Servo.class, EMPUJE2_NAME);
+        Servo tope = hardwareMap.tryGet(Servo.class, TOPE_NAME);
 
         // Pinpoint con cualquier nombre: primero "pinpoint", si no, el que esté configurado.
         GoBildaPinpointDriver pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
@@ -172,8 +189,14 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         }
         telemetry.addLine(aimer.hasLimelight() ? "Limelight ENCONTRADA (corrige la odometría)"
                 : "!! Limelight NO ENCONTRADA (nombre \"limelight\"): se apunta solo con odometría.");
-        if (servo == null) {
-            telemetry.addLine("!! Servo \"" + SERVO_NAME + "\" NO ENCONTRADO: X/Y del gamepad 1 no hacen nada.");
+        if (empuje1 == null) {
+            telemetry.addLine("!! Servo \"" + EMPUJE1_NAME + "\" NO ENCONTRADO.");
+        }
+        if (empuje2 == null) {
+            telemetry.addLine("!! Servo \"" + EMPUJE2_NAME + "\" NO ENCONTRADO.");
+        }
+        if (tope == null) {
+            telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: B del gamepad 1 no hace nada.");
         }
         telemetry.addLine("Torreta AL FRENTE. Robot en su marca viendo la Hive. Luego START.");
         telemetry.update();
@@ -201,6 +224,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
         boolean lastDpadUp = false;
         boolean turretEnabled = true;
+        boolean topeAbierto = false;
+        boolean lastB = false;
         double goodX = 0.0, goodY = 0.0, goodHeading = 0.0;
         boolean poseOk = false;
         aimer.start();
@@ -252,14 +277,22 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             aimer.update(pinpoint != null && poseOk, odomX, odomY, headingDeg, chassisTurnDps,
                     manualTurret, gamepad2.dpad_down);
 
-            // Servo: Y = 0, X = 0.65.
-            if (servo != null) {
-                if (gamepad1.y) {
-                    servo.setPosition(SERVO_POS_Y);
-                } else if (gamepad1.x) {
-                    servo.setPosition(SERVO_POS_X);
-                }
+            // Servos de empuje (juntos): Y = posición Y, X = posición X.
+            if (gamepad1.y) {
+                if (empuje1 != null) empuje1.setPosition(EMPUJE1_POS_Y);
+                if (empuje2 != null) empuje2.setPosition(EMPUJE2_POS_Y);
+            } else if (gamepad1.x) {
+                if (empuje1 != null) empuje1.setPosition(EMPUJE1_POS_X);
+                if (empuje2 != null) empuje2.setPosition(EMPUJE2_POS_X);
             }
+
+            // Tope: B lo abre y lo cierra (una vez por pulsación).
+            boolean currentB = gamepad1.b;
+            if (currentB && !lastB && tope != null) {
+                topeAbierto = !topeAbierto;
+                tope.setPosition(topeAbierto ? TOPE_ABIERTO : TOPE_CERRADO);
+            }
+            lastB = currentB;
 
             // =========================================================
             // 3. GAMEPAD 2: CONTROL DE RPM (DE 25 EN 25)
@@ -307,11 +340,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             } else {
                 // Potencia máxima para recuperar la caída de un tiro mientras el intake mete
                 // pelotas (R1/R2), solo hasta el objetivo.
-                if (!intakeFeeding) {
-                    recovering = false;
-                } else if (!recovering && currentRPM < targetRPM * (1.0 - RECOVERY_ENTER_FRACTION)) {
+                 if (!recovering && error  > 30) {
                     recovering = true;
-                } else if (recovering && currentRPM >= targetRPM * (1.0 - RECOVERY_EXIT_FRACTION)) {
+                } else if (recovering &&  error  < 30) {
                     recovering = false;
                 }
 
@@ -319,6 +350,12 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                     integralSum += error * dt;
                     double maxIntegralSum = maxIntegralPowerContribution / kI;
                     integralSum = Math.min(maxIntegralSum, Math.max(-maxIntegralSum, integralSum));
+                }
+
+                if (error > Intake_threshold){
+                    INTAKE_POWER_SCALE = Intake_recovery;
+                }else {
+                    INTAKE_POWER_SCALE = 1;
                 }
 
                 double feedForward = (kV * targetRPM) + kS;
@@ -361,7 +398,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
             if (gamepad1.right_bumper) {
                 mi1Power = 1.0 * INTAKE_POWER_SCALE;
-                mi2Power = 1.0 * INTAKE_POWER_SCALE;
+                mi2Power = 0.75 * INTAKE_POWER_SCALE;
             } else if (gamepad1.left_bumper) {
                 mi1Power = -1.0 * INTAKE_POWER_SCALE;
                 mi2Power = -1.0 * INTAKE_POWER_SCALE;
@@ -378,6 +415,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
             telemetry.addData("Vel", currentRPM );
             telemetry.addData("Target", targetRPM);
+            telemetry.addData("error",error);
             telemetry.update();
 
             // =========================================================
@@ -396,9 +434,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 telemetry.addData("Limelight", aimer.getLimelightStatus());
                 telemetry.addData("Corrección Limelight / último error", "%.1f° / %s", aimer.getCorrection(),
                         Double.isNaN(aimer.getLastError()) ? "-" : String.format("%.1f°", aimer.getLastError()));
-                if (servo != null) {
-                    telemetry.addData("Servo (Y = 0, X = 0.65)", "%.2f", servo.getPosition());
-                }
+                telemetry.addData("Empuje 1 / Empuje 2 (Y / X)", "%s / %s",
+                        empuje1 != null ? String.format("%.2f", empuje1.getPosition()) : "-",
+                        empuje2 != null ? String.format("%.2f", empuje2.getPosition()) : "-");
+                telemetry.addData("Tope (B)", tope == null ? "-" : (topeAbierto ? "ABIERTO" : "CERRADO"));
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
@@ -433,7 +472,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         // y el PID creería que el shooter está parado y le daría todo.
         double ticksPerSec = Math.abs(shooter.getVelocity());
         /* return (ticksPerSec / ENCODER_CPR) * 60.0 / ULTRA_RATIO
-                * MOTOR_PULLEY_TEETH / FLYWHEEL_PULLEY_TEETH;*/
+         * MOTOR_PULLEY_TEETH / FLYWHEEL_PULLEY_TEETH;*/
         return ticksPerSec;
     }
 }
