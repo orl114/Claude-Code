@@ -82,15 +82,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // Cada uno tiene sus propias posiciones, por si el 2 va montado al revés (en ese caso usa
     // 1 - posición). Encuentra los valores con el TeleOp "Prueba Servos".
     private static final String EMPUJE1_NAME = "servoEmpuje1";
-    private static final double EMPUJE1_POS_Y = 0.0;
-    private static final double EMPUJE1_POS_X = 0.65;
+    public static double EMPUJE1_POS_Y = 0.0;
+    public static double EMPUJE1_POS_X = 0.65;
     private static final String EMPUJE2_NAME = "servoEmpuje2";
-    private static final double EMPUJE2_POS_Y = 0.0;
-    private static final double EMPUJE2_POS_X = 0.65;
+    public static double EMPUJE2_POS_Y = 0.0;
+    public static double EMPUJE2_POS_X = 0.65;
     // Tope (gamepad 1): B lo abre y lo cierra.
     private static final String TOPE_NAME = "tope";
-    private static final double TOPE_CERRADO = 0.0;
-    private static final double TOPE_ABIERTO = 0.5;
+    public static double TOPE_CERRADO = 0.0;
+    public static double TOPE_ABIERTO = 0.5;
 
     // =====================================================================
     // CHASIS
