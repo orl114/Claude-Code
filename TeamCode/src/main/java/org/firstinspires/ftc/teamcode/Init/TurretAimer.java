@@ -45,14 +45,14 @@ public class TurretAimer {
 
     // ===== Control =====
     // Con el motor de 312 RPM la torreta es más lenta: KP más alto para que no se quede atrás.
-    public static double TURRET_KP = 0.02;   // potencia por grado de error (antes 0.010)
+    public static double TURRET_KP = 0.035;  // potencia por grado de error (antes 0.02)
     public static double TURRET_KF = 0.0027; // potencia por °/s que debe girar (~1 / vel. máxima)
-    public static double TURRET_KD = 0.003;  // potencia por °/s de diferencia de velocidad
-    private static final double MAX_VELOCITY_TERM = 0.3;
+    public static double TURRET_KD = 0.0015; // frena por °/s de diferencia de velocidad (antes 0.003: frenaba de más)
+    public static double MAX_VELOCITY_TERM = 0.3;
     private static final double DEADZONE_DEG = 1.0;
     public static double MIN_TURRET_POWER = 0.06;  // para vencer la fricción estando quieta (antes 0.04)
-    private static final double MAX_TURRET_POWER = 0.8;
-    private static final double LIMIT_APPROACH_GAIN = 0.01; // frena al acercarse al límite
+    public static double MAX_TURRET_POWER = 1.0;  // antes 0.8
+    public static double LIMIT_APPROACH_GAIN = 0.015; // frena al acercarse al límite (antes 0.01)
     private static final double CENTER_KP = 0.01;
     private static final double CENTER_MAX_POWER = 0.3;
     private static final double SOFT_START_S = 1.0;     // la potencia máxima sube en este tiempo

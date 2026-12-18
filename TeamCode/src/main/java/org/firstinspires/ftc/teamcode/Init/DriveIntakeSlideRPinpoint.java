@@ -79,7 +79,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // TORRETA: la lógica (odometría + límites 90° izq. / 270° der.) está en
     // TurretAimer.java, la misma que usa el autónomo.
     // =====================================================================
-    private static final double MANUAL_TURRET_POWER = 0.3;
+    public static double MANUAL_TURRET_POWER = 0.6; // antes 0.3: con el motor de 312 RPM iba muy lento
 
     // =====================================================================
     // SERVOS
