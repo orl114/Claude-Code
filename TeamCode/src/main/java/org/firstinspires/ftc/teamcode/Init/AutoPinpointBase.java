@@ -36,12 +36,12 @@ public class AutoPinpointBase extends LinearOpMode {
 
     // ===== Disparo =====
     // Cada disparo: el shooter sube a sus RPM y, en cuanto llega, el intake alimenta INTAKE_TIME_S.
-    // RPM de la FLYWHEEL (poleas 32/31). Equivalen a 715 y 825 RPM del motor, los valores que
-    // se probaron antes de contar las poleas: RPM flywheel = RPM motor × 32 / 31.
-    private static final double SHOOT_RPM = 738.0;         // disparo del inicio (= 715 de motor)
-    private static final double FINAL_SHOOT_RPM = 852.0;   // después de agarrar pelotas (= 825 de motor)
+    // RPM de la FLYWHEEL (poleas 24T motor -> 32T flywheel). Equivalen a 715 y 825 RPM del motor,
+    // los valores que se probaron antes de contar las poleas: RPM flywheel = RPM motor × 24 / 32.
+    private static final double SHOOT_RPM = 536.0;         // disparo del inicio (= 715 de motor)
+    private static final double FINAL_SHOOT_RPM = 619.0;   // después de agarrar pelotas (= 825 de motor)
     private static final double INTAKE_TIME_S = 4.0;
-    private static final double RPM_READY_TOLERANCE = 25.0; // "llegó" = a menos de esto del objetivo
+    private static final double RPM_READY_TOLERANCE = 18.0; // "llegó" = a menos de esto del objetivo
     private static final double SPINUP_MAX_S = 3.0;        // si no llega en este tiempo, alimenta igual
     private static final double FEED_DELAY_S = 0.5;        // espera tras llegar a las RPM antes del intake
     // Potencia extra del shooter mientras el intake mete pelotas (cada pelota frena la flywheel),
@@ -127,15 +127,17 @@ public class AutoPinpointBase extends LinearOpMode {
     // ===== Shooter (mismo control que en el TeleOp) =====
     private static final double ENCODER_CPR = 28.0;
     private static final double ULTRA_RATIO = 2.89;
-    // Bandas: polea de 32 dientes en el motor y de 31 en la flywheel. La flywheel gira 32/31
-    // veces lo que el motor, así que las RPM que se miden y se piden son las de la FLYWHEEL.
-    private static final double MOTOR_PULLEY_TEETH = 32.0;
-    private static final double FLYWHEEL_PULLEY_TEETH = 31.0;
+    // Bandas: polea de 24 dientes en el motor y de 32 en la flywheel. La flywheel gira 24/32
+    // (0.75) de lo que gira el motor; las RPM que se miden y se piden son las de la FLYWHEEL.
+    private static final double MOTOR_PULLEY_TEETH = 24.0;
+    private static final double FLYWHEEL_PULLEY_TEETH = 32.0;
     private static final double kS = 0.08;
-    private static final double kV = 0.000473;  // feedforward por RPM de flywheel (antes 0.000488 por RPM de motor)
-    private static final double kP = 0.0050;
-    private static final double kI = 0.0010;
-    private static final double kD = 0.00002;
+    // Ganancias reescaladas a las poleas 24/32 (antes 32/31): misma potencia para la misma
+    // velocidad del motor, así el shooter se comporta igual que antes.
+    private static final double kV = 0.000651;  // feedforward por RPM de flywheel (antes 0.000473)
+    private static final double kP = 0.0069;    // antes 0.0050
+    private static final double kI = 0.0014;    // antes 0.0010
+    private static final double kD = 0.0000275; // antes 0.00002
     private static final double MAX_INTEGRAL_POWER = 0.25;
     private static final double SHOOTER_RPM_FILTER = 0.4;
 
@@ -327,7 +329,7 @@ public class AutoPinpointBase extends LinearOpMode {
             }
 
             // El integrador se congela en recuperación (evita que luego se pase).
-            if (!recovering && Math.abs(error) < 150.0) {
+            if (!recovering && Math.abs(error) < 110.0) {
                 integral += error * dt;
                 double maxIntegral = MAX_INTEGRAL_POWER / kI;
                 integral = Math.max(-maxIntegral, Math.min(maxIntegral, integral));

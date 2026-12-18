@@ -31,9 +31,9 @@ public class ShooterTuningTeleOp extends LinearOpMode {
     // ===== Shooter (mismas medidas que el TeleOp principal) =====
     private static final double ENCODER_CPR = 28.0;
     private static final double ULTRA_RATIO = 2.89;
-    // Bandas: polea de 32 en el motor y de 31 en la flywheel -> RPM de la FLYWHEEL.
-    private static final double MOTOR_PULLEY_TEETH = 32.0;
-    private static final double FLYWHEEL_PULLEY_TEETH = 31.0;
+    // Bandas: polea de 24 en el motor y de 32 en la flywheel -> RPM de la FLYWHEEL.
+    private static final double MOTOR_PULLEY_TEETH = 24.0;
+    private static final double FLYWHEEL_PULLEY_TEETH = 32.0;
     private static final double RPM_FILTER = 0.4;
     private static final double MAX_INTEGRAL_POWER = 0.25;
     private static final double INTAKE_POWER = 1.0;
