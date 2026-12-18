@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Init;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -13,8 +14,20 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  *
  * Torreta AL FRENTE al dar INIT: ahí se pone su cero.
  * Alcance: LIMIT_LEFT_DEG hacia la izquierda y LIMIT_RIGHT_DEG hacia la derecha.
+ *
+ * Los valores "public static" se pueden ajustar en vivo desde FTC Dashboard (sección TurretAimer).
  */
+@Config
 public class TurretAimer {
+
+    // ===== Ajustes rápidos (Dashboard) =====
+    // MOTOR_REVERSED: si con el stick derecho del gamepad 2 hacia la DERECHA la torreta gira a la
+    // IZQUIERDA, cámbialo (se aplica al volver a dar INIT). Así se arregla que la torreta gire hacia
+    // el mismo lado que el robot en vez de al contrario.
+    public static boolean MOTOR_REVERSED = true;
+    // AIM_INVERTED: si la torreta gira bien con el stick pero al girar el robot apunta al lado
+    // equivocado (la odometría mide el giro al revés), cámbialo. Se aplica al instante.
+    public static boolean AIM_INVERTED = false;
 
     // ===== Mecánica =====
     // Motor goBILDA 5203 de 312 RPM (537.7 ticks por vuelta) con engranes 120T/24T = 5:1.
@@ -31,12 +44,13 @@ public class TurretAimer {
     private static final double ANGLE_MIN = TURRET_POSITIVE_IS_CLOCKWISE ? -LIMIT_LEFT_DEG : -LIMIT_RIGHT_DEG;
 
     // ===== Control =====
-    private static final double TURRET_KP = 0.010;  // potencia por grado de error
-    private static final double TURRET_KF = 0.0027; // potencia por °/s que debe girar (~1 / vel. máxima)
-    private static final double TURRET_KD = 0.003;  // potencia por °/s de diferencia de velocidad
+    // Con el motor de 312 RPM la torreta es más lenta: KP más alto para que no se quede atrás.
+    public static double TURRET_KP = 0.02;   // potencia por grado de error (antes 0.010)
+    public static double TURRET_KF = 0.0027; // potencia por °/s que debe girar (~1 / vel. máxima)
+    public static double TURRET_KD = 0.003;  // potencia por °/s de diferencia de velocidad
     private static final double MAX_VELOCITY_TERM = 0.3;
     private static final double DEADZONE_DEG = 1.0;
-    private static final double MIN_TURRET_POWER = 0.04;  // para vencer la fricción estando quieta
+    public static double MIN_TURRET_POWER = 0.06;  // para vencer la fricción estando quieta (antes 0.04)
     private static final double MAX_TURRET_POWER = 0.8;
     private static final double LIMIT_APPROACH_GAIN = 0.01; // frena al acercarse al límite
     private static final double CENTER_KP = 0.01;
@@ -76,7 +90,7 @@ public class TurretAimer {
         this.goalX = goalX;
         this.goalY = goalY;
         turret = hardwareMap.get(DcMotorEx.class, "turret");
-        turret.setDirection(DcMotor.Direction.REVERSE);
+        turret.setDirection(MOTOR_REVERSED ? DcMotor.Direction.REVERSE : DcMotor.Direction.FORWARD);
         turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -114,7 +128,8 @@ public class TurretAimer {
         double odomTarget = 0.0;
         if (poseOk) {
             double bearing = Math.toDegrees(Math.atan2(goalY - y, goalX - x));
-            odomTarget = turretSign * AngleUnit.normalizeDegrees(bearing - headingDeg);
+            double sign = AIM_INVERTED ? -turretSign : turretSign;
+            odomTarget = sign * AngleUnit.normalizeDegrees(bearing - headingDeg);
         }
 
         double power;

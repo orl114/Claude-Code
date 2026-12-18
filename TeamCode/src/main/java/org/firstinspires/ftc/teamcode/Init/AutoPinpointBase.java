@@ -62,12 +62,11 @@ public class AutoPinpointBase extends LinearOpMode {
     // Si empuja las pelotas hacia afuera en vez de hacia el shooter, cámbiala a negativo.
     private static final double INTAKE_FEED_POWER = 0.8;
 
-    // Servo de empuje (mismas posiciones que el TeleOp): en 0 mientras no dispara y en 0.65
-    // mientras el intake alimenta al shooter. Regresa a 0 al terminar cada disparo.
-    private static final String SERVO_NAME = "servoEmpuje1";
-    private static final double SERVO_REST = 0.0;
-    private static final double SERVO_SHOOT = 0.65;
-    private Servo servo;
+    // Servos de empuje: abajo mientras no dispara y arriba mientras el intake alimenta al shooter.
+    // Mismos servos y posiciones que el TeleOp (EmpujeDerecho / EmpujeIzquierdo, en espejo).
+    private static final double EMPUJE_D_ABAJO = 0.0, EMPUJE_D_ARRIBA = 0.55;
+    private static final double EMPUJE_I_ABAJO = 1.0, EMPUJE_I_ARRIBA = 0.45;
+    private Servo empujeD, empujeI;
 
     // ===== Recorrido: COORDENADAS del Pinpoint (pulgadas y grados) =====
     // El origen (0, 0) es donde arranca el robot. X = hacia su frente al arrancar,
@@ -174,10 +173,9 @@ public class AutoPinpointBase extends LinearOpMode {
 
         // Torreta: mismo sentido que en el TeleOp; su cero es donde está al dar INIT (al frente).
         aimer = new TurretAimer(hardwareMap, GOAL_X_IN, GOAL_Y_IN);
-        servo = hardwareMap.tryGet(Servo.class, SERVO_NAME);
-        if (servo != null) {
-            servo.setPosition(SERVO_REST);
-        }
+        empujeD = hardwareMap.tryGet(Servo.class, "EmpujeDerecho");
+        empujeI = hardwareMap.tryGet(Servo.class, "EmpujeIzquierdo");
+        setEmpuje(false);
 
         pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
         if (pinpoint == null) {
@@ -345,9 +343,7 @@ public class AutoPinpointBase extends LinearOpMode {
             shooter.setPower(Math.max(0.0, Math.min(1.0, power)));
             robot.mI1.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
             robot.mI2.setPower(feeding ? INTAKE_FEED_POWER : 0.0);
-            if (servo != null) {
-                servo.setPosition(started ? SERVO_SHOOT : SERVO_REST);
-            }
+            setEmpuje(started);
 
             telemetry.addData("Paso", "Disparando (%.1f s, alimentado %.1f de %.1f s)", t, fedTime, INTAKE_TIME_S);
             telemetry.addData("Shooter objetivo / actual", "%.0f / %.0f RPM%s", rpm, rpmFiltered,
@@ -361,9 +357,13 @@ public class AutoPinpointBase extends LinearOpMode {
         shooter.setPower(0.0);
         robot.mI1.setPower(0.0);
         robot.mI2.setPower(0.0);
-        if (servo != null) {
-            servo.setPosition(SERVO_REST);
-        }
+        setEmpuje(false);
+    }
+
+    /** true = servos de empuje arriba (disparando), false = abajo. */
+    private void setEmpuje(boolean arriba) {
+        if (empujeD != null) empujeD.setPosition(arriba ? EMPUJE_D_ARRIBA : EMPUJE_D_ABAJO);
+        if (empujeI != null) empujeI.setPosition(arriba ? EMPUJE_I_ARRIBA : EMPUJE_I_ABAJO);
     }
 
     /**

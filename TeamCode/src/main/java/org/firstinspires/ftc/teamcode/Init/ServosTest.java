@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 
 /**
- * Prueba de los servos uno por uno: servoEmpuje1, servoEmpuje2 y tope.
+ * Prueba de los servos uno por uno: EmpujeDerecho, EmpujeIzquierdo y tope.
  * Al dar START todos van a 0. Luego se mueve SOLO el servo elegido.
  *
  * Gamepad 1:
@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 @TeleOp(name = "Prueba Servos", group = "Pruebas")
 public class ServosTest extends LinearOpMode {
 
-    private static final String[] NAMES = {"servoEmpuje1", "servoEmpuje2", "tope"};
+    private static final String[] NAMES = {"EmpujeDerecho", "EmpujeIzquierdo", "tope"};
     private static final double STEP = 0.05;
 
     @Override

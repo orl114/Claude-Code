@@ -29,12 +29,12 @@ import java.util.List;
  * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
  *
  * Gamepad 1: stick izq. = mover, stick der. = girar, A = lento,
- *            Y = servos de empuje (1 y 2) a su posición Y, X = servos de empuje a su posición X,
- *            B = abrir/cerrar el tope (cada vez que se presiona),
+ *            Y = servos de empuje abajo, X = servos de empuje arriba,
  *            BACK = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
  *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
  *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1.
- * Gamepad 2: dpad derecha/izquierda = RPM +/- 25, X = apagar shooter,
+ * Gamepad 2: dpad derecha/izquierda = RPM +/- 25, B = apagar shooter,
+ *            X = cerrar el tope, A = abrir el tope,
  *            stick der. = torreta a mano (mientras lo mueves), dpad abajo = centrar torreta,
  *            dpad arriba = activar/desactivar la torreta (desactivada se queda quieta, pero
  *            sigue sabiendo dónde está la Hive: al activarla apunta directo).
@@ -84,16 +84,15 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // =====================================================================
     // SERVOS
     // =====================================================================
-    // Servos de empuje (gamepad 1): Y = posición Y, X = posición X. Se mueven juntos.
-    // Cada uno tiene sus propias posiciones, por si el 2 va montado al revés (en ese caso usa
-    // 1 - posición). Encuentra los valores con el TeleOp "Prueba Servos".
-    private static final String EMPUJE1_NAME = "servoEmpuje1";
-    public static double EMPUJE1_POS_Y = 0.0;
-    public static double EMPUJE1_POS_X = 0.65;
-    private static final String EMPUJE2_NAME = "servoEmpuje2";
-    public static double EMPUJE2_POS_Y = 0.0;
-    public static double EMPUJE2_POS_X = 0.65;
-    // Tope (gamepad 1): B lo abre y lo cierra.
+    // Servos de empuje (gamepad 1): Y = abajo, X = arriba. Se mueven juntos; cada uno tiene sus
+    // propias posiciones porque van montados en espejo.
+    private static final String EMPUJE_DERECHO_NAME = "EmpujeDerecho";
+    public static double EmpujeD_Arriba = 0.55;
+    public static double EmpujeD_Abajo = 0.0;
+    private static final String EMPUJE_IZQUIERDO_NAME = "EmpujeIzquierdo";
+    public static double EmpujeI_Arriba = 0.45;
+    public static double EmpujeI_Abajo = 1;
+    // Tope (gamepad 2): X lo cierra, A lo abre.
     private static final String TOPE_NAME = "tope";
     public static double TOPE_CERRADO = 0.0;
     public static double TOPE_ABIERTO = 0.18;
@@ -180,8 +179,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         double startHeading = fromAuto ? PoseStorage.headingDeg : 0.0;
         TurretAimer aimer = new TurretAimer(hardwareMap, goalX, goalY,
                 fromAuto ? PoseStorage.turretDeg : 0.0);
-        Servo empuje1 = hardwareMap.tryGet(Servo.class, EMPUJE1_NAME);
-        Servo empuje2 = hardwareMap.tryGet(Servo.class, EMPUJE2_NAME);
+        Servo empujeD = hardwareMap.tryGet(Servo.class, EMPUJE_DERECHO_NAME);
+        Servo empujeI = hardwareMap.tryGet(Servo.class, EMPUJE_IZQUIERDO_NAME);
         Servo tope = hardwareMap.tryGet(Servo.class, TOPE_NAME);
 
         // Pinpoint con cualquier nombre: primero "pinpoint", si no, el que esté configurado.
@@ -202,14 +201,14 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             telemetry.addLine("!! Odometría NO ENCONTRADA: agrega el goBILDA Pinpoint a la configuración.");
             telemetry.addLine("   Sin ella la torreta solo se mueve a mano.");
         }
-        if (empuje1 == null) {
-            telemetry.addLine("!! Servo \"" + EMPUJE1_NAME + "\" NO ENCONTRADO.");
+        if (empujeD == null) {
+            telemetry.addLine("!! Servo \"" + EMPUJE_DERECHO_NAME + "\" NO ENCONTRADO.");
         }
-        if (empuje2 == null) {
-            telemetry.addLine("!! Servo \"" + EMPUJE2_NAME + "\" NO ENCONTRADO.");
+        if (empujeI == null) {
+            telemetry.addLine("!! Servo \"" + EMPUJE_IZQUIERDO_NAME + "\" NO ENCONTRADO.");
         }
         if (tope == null) {
-            telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: B del gamepad 1 no hace nada.");
+            telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: X/A del gamepad 2 no lo mueven.");
         }
         if (fromAuto) {
             telemetry.addLine("Sigue desde el AUTÓNOMO: no muevas el robot ni la torreta antes de START.");
@@ -247,7 +246,6 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         boolean lastDpadUp = false;
         boolean turretEnabled = true;
         boolean topeAbierto = false;
-        boolean lastB = false;
         double goodX = 0.0, goodY = 0.0, goodHeading = 0.0;
         boolean poseOk = false;
         aimer.start();
@@ -299,22 +297,25 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             aimer.update(pinpoint != null && poseOk, odomX, odomY, headingDeg, chassisTurnDps,
                     manualTurret, gamepad2.dpad_down);
 
-            // Servos de empuje (juntos): Y = posición Y, X = posición X.
+            // Servos de empuje (juntos): Y = abajo, X = arriba.
             if (gamepad1.y) {
-                if (empuje1 != null) empuje1.setPosition(EMPUJE1_POS_Y);
-                if (empuje2 != null) empuje2.setPosition(EMPUJE2_POS_Y);
+                if (empujeD != null) empujeD.setPosition(EmpujeD_Abajo);
+                if (empujeI != null) empujeI.setPosition(EmpujeI_Abajo);
             } else if (gamepad1.x) {
-                if (empuje1 != null) empuje1.setPosition(EMPUJE1_POS_X);
-                if (empuje2 != null) empuje2.setPosition(EMPUJE2_POS_X);
+                if (empujeD != null) empujeD.setPosition(EmpujeD_Arriba);
+                if (empujeI != null) empujeI.setPosition(EmpujeI_Arriba);
             }
 
-            // Tope: B lo abre y lo cierra (una vez por pulsación).
-            boolean currentB = gamepad1.b;
-            if (currentB && !lastB && tope != null) {
-                topeAbierto = !topeAbierto;
-                tope.setPosition(topeAbierto ? TOPE_ABIERTO : TOPE_CERRADO);
+            // Tope (gamepad 2): X lo cierra, A lo abre.
+            if (tope != null) {
+                if (gamepad2.x) {
+                    tope.setPosition(TOPE_CERRADO);
+                    topeAbierto = false;
+                } else if (gamepad2.a) {
+                    tope.setPosition(TOPE_ABIERTO);
+                    topeAbierto = true;
+                }
             }
-            lastB = currentB;
 
             // =========================================================
             // 3. GAMEPAD 2: CONTROL DE RPM (DE 25 EN 25)
@@ -332,7 +333,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
             lastDpadLeft = currentDpadLeft;
 
-            if (gamepad2.x) {
+            if (gamepad2.b) { // apagar shooter (antes X; X ahora cierra el tope)
                 targetRPM = 0.0;
             }
 
@@ -459,10 +460,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 telemetry.addData("Torreta (dpad arriba activa/desactiva)",
                         turretEnabled ? aimer.getMode() : "DESACTIVADA (sigue la Hive en memoria)");
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", aimer.getAngle(), aimer.getTarget());
-                telemetry.addData("Empuje 1 / Empuje 2 (Y / X)", "%s / %s",
-                        empuje1 != null ? String.format("%.2f", empuje1.getPosition()) : "-",
-                        empuje2 != null ? String.format("%.2f", empuje2.getPosition()) : "-");
-                telemetry.addData("Tope (B)", tope == null ? "-" : (topeAbierto ? "ABIERTO" : "CERRADO"));
+                telemetry.addData("Empuje derecho / izquierdo (Y abajo, X arriba)", "%s / %s",
+                        empujeD != null ? String.format("%.2f", empujeD.getPosition()) : "-",
+                        empujeI != null ? String.format("%.2f", empujeI.getPosition()) : "-");
+                telemetry.addData("Tope (gamepad 2: X cierra, A abre)", tope == null ? "-" : (topeAbierto ? "ABIERTO" : "CERRADO"));
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
