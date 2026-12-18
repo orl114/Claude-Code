@@ -149,7 +149,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     public static double targetRPM = 0.0;
     // Velocidad del shooter al prenderlo con dpad arriba (gamepad 2), en ticks/s del encoder.
-    public static double SHOOTER_ON_TICKS = 910.0;
+    public static double SHOOTER_ON_TICKS = 920.0;
 
     private static double INTAKE_POWER_SCALE = 1.0; // 100% (antes 0.8)
 
