@@ -16,20 +16,20 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
  *   dpad derecha / izquierda = RPM del shooter +/- 25
  *
  * El shooter usa el control de velocidad del propio motor (setVelocity), sin PID propio.
- * Las RPM son las de la FLYWHEEL (caja 2.89:1 y bandas 24T motor -> 32T flywheel).
+ * Las RPM son las de la FLYWHEEL (caja 2.89:1 y bandas 32T motor -> 24T flywheel).
  */
 @TeleOp(name = "TeleOp Basico", group = "TeleOp")
 public class BasicTeleOp extends LinearOpMode {
 
     private static final double INTAKE_POWER = 1.0;
-    private static final double SHOOTER_START_RPM = 525.0; // = 700 RPM del motor
+    private static final double SHOOTER_START_RPM = 525.0; // RPM de la flywheel
     private static final double RPM_STEP = 25.0;
 
     // RPM de la flywheel -> ticks por segundo del encoder del motor
     private static final double ENCODER_CPR = 28.0;
     private static final double ULTRA_RATIO = 2.89;
-    private static final double MOTOR_PULLEY_TEETH = 24.0;
-    private static final double FLYWHEEL_PULLEY_TEETH = 32.0;
+    private static final double MOTOR_PULLEY_TEETH = 32.0;
+    private static final double FLYWHEEL_PULLEY_TEETH = 24.0;
     private static final double TICKS_PER_SEC_PER_RPM =
             ENCODER_CPR * ULTRA_RATIO * FLYWHEEL_PULLEY_TEETH / MOTOR_PULLEY_TEETH / 60.0;
 

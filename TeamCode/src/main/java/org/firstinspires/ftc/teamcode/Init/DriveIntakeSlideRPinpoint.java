@@ -114,10 +114,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
 
     private final double ENCODER_CPR = 28.0;
     private final double ULTRA_RATIO = 2.89;
-    // Bandas: polea de 24 dientes en el motor y de 32 en la flywheel. La flywheel gira 24/32
-    // (0.75) de lo que gira el motor.
-    private final double MOTOR_PULLEY_TEETH = 24.0;
-    private final double FLYWHEEL_PULLEY_TEETH = 32.0;
+    // Bandas: polea de 32 dientes en el motor y de 24 en la flywheel. La flywheel gira 32/24
+    // (1.33) veces lo que el motor.
+    private final double MOTOR_PULLEY_TEETH = 32.0;
+    private final double FLYWHEEL_PULLEY_TEETH = 24.0;
 
     public static double kS = 0.00002;
     public static double kV = 0.00051;  // feedforward por RPM de flywheel (antes 0.000488 por RPM de motor)
