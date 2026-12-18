@@ -54,6 +54,7 @@ public class TurretAimer {
     private double targetRate = 0.0;
     private double turretRate = 0.0;
     private double turretAngle = 0.0;
+    private final double angleOffsetDeg; // ángulo de la torreta cuando el encoder estaba en 0
     private double turretTarget = 0.0;
     private String mode = "-";
 
@@ -63,6 +64,15 @@ public class TurretAimer {
 
     /** goalX/goalY: posición de la Hive en pulgadas, respecto a donde arranca el robot. */
     public TurretAimer(HardwareMap hardwareMap, double goalX, double goalY) {
+        this(hardwareMap, goalX, goalY, 0.0);
+    }
+
+    /**
+     * startAngleDeg: ángulo en el que ESTÁ la torreta al crearla (0 = al frente). Lo usa el TeleOp
+     * cuando viene del autónomo, porque la torreta puede haberse quedado girada.
+     */
+    public TurretAimer(HardwareMap hardwareMap, double goalX, double goalY, double startAngleDeg) {
+        this.angleOffsetDeg = startAngleDeg;
         this.goalX = goalX;
         this.goalY = goalY;
         turret = hardwareMap.get(DcMotorEx.class, "turret");
@@ -97,7 +107,7 @@ public class TurretAimer {
         double loopDt = Math.max(loopTimer.seconds(), 1e-3);
         loopTimer.reset();
 
-        turretAngle = turret.getCurrentPosition() / TICKS_PER_DEGREE;
+        turretAngle = turret.getCurrentPosition() / TICKS_PER_DEGREE + angleOffsetDeg;
         turretRate += 0.3 * (turret.getVelocity() / TICKS_PER_DEGREE - turretRate);
 
         // Dirección a la Hive según la odometría, en grados de torreta.

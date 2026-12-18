@@ -169,7 +169,16 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         shooter.setDirection(DcMotor.Direction.REVERSE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        TurretAimer aimer = new TurretAimer(hardwareMap, GOAL_X_IN, GOAL_Y_IN);
+        // Si se acaba de correr el autónomo, se sigue desde donde quedó: posición del robot,
+        // posición de la Hive y ángulo de la torreta. Si no, arranque normal.
+        boolean fromAuto = PoseStorage.hasFresh();
+        double goalX = fromAuto ? PoseStorage.goalX : GOAL_X_IN;
+        double goalY = fromAuto ? PoseStorage.goalY : GOAL_Y_IN;
+        double startX = fromAuto ? PoseStorage.x : 0.0;
+        double startY = fromAuto ? PoseStorage.y : 0.0;
+        double startHeading = fromAuto ? PoseStorage.headingDeg : 0.0;
+        TurretAimer aimer = new TurretAimer(hardwareMap, goalX, goalY,
+                fromAuto ? PoseStorage.turretDeg : 0.0);
         Servo empuje1 = hardwareMap.tryGet(Servo.class, EMPUJE1_NAME);
         Servo empuje2 = hardwareMap.tryGet(Servo.class, EMPUJE2_NAME);
         Servo tope = hardwareMap.tryGet(Servo.class, TOPE_NAME);
@@ -201,22 +210,31 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         if (tope == null) {
             telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: B del gamepad 1 no hace nada.");
         }
-        telemetry.addLine("Torreta AL FRENTE. Robot en su marca viendo la Hive. Luego START.");
+        if (fromAuto) {
+            telemetry.addLine("Sigue desde el AUTÓNOMO: no muevas el robot ni la torreta antes de START.");
+            telemetry.addData("Posición guardada X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
+                    startX, startY, startHeading);
+            telemetry.addData("Torreta guardada", "%.0f°", PoseStorage.turretDeg);
+        } else {
+            telemetry.addLine("Torreta AL FRENTE. Robot en su marca viendo la Hive. Luego START.");
+        }
         telemetry.update();
 
         waitForStart();
 
-        // El origen es la posición de arranque. Se espera (máx. 0.3 s) a que el Pinpoint ya lo
-        // reporte, para no apuntar con una posición vieja en las primeras vueltas.
+        PoseStorage.consume(); // los datos del autónomo se usan una sola vez
+
+        // Posición de arranque: (0, 0, 0°) o la que dejó el autónomo. Se espera (máx. 0.3 s) a que
+        // el Pinpoint ya la reporte, para no apuntar con una posición vieja en las primeras vueltas.
         if (pinpoint != null) {
-            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, startX, startY, AngleUnit.DEGREES, startHeading));
             ElapsedTime settle = new ElapsedTime();
             while (opModeIsActive() && settle.seconds() < 0.3) {
                 pinpoint.update();
                 Pose2D p0 = pinpoint.getPosition();
-                if (Math.abs(p0.getX(DistanceUnit.INCH)) < 0.5
-                        && Math.abs(p0.getY(DistanceUnit.INCH)) < 0.5
-                        && Math.abs(p0.getHeading(AngleUnit.DEGREES)) < 1.0) {
+                if (Math.abs(p0.getX(DistanceUnit.INCH) - startX) < 0.5
+                        && Math.abs(p0.getY(DistanceUnit.INCH) - startY) < 0.5
+                        && Math.abs(AngleUnit.normalizeDegrees(p0.getHeading(AngleUnit.DEGREES) - startHeading)) < 1.0) {
                     break;
                 }
             }
@@ -434,7 +452,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 boolean rpmEnRango = targetRPM > 0 && currentRPM >= targetRPM - RPM_TOLERANCE;
                 // Para armar la tabla de RPM por distancia: anota estos dos números cuando el tiro
                 // entre bien. La distancia es del centro del robot a la Hive, por el piso.
-                double distToHiveIn = Math.hypot(GOAL_X_IN - odomX, GOAL_Y_IN - odomY);
+                double distToHiveIn = Math.hypot(goalX - odomX, goalY - odomY);
                 telemetry.addData("DISTANCIA A LA HIVE / RPM", "%.2f m  /  %.0f RPM",
                         distToHiveIn * 0.0254, targetRPM);
                 telemetry.addData("Torreta (dpad arriba activa/desactiva)",

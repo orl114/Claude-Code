@@ -536,6 +536,10 @@ public class AutoPinpointBase extends LinearOpMode {
         boolean ok = !Double.isNaN(x) && !Double.isNaN(y) && !Double.isNaN(h);
         aimer.update(ok, x, y, h, pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES),
                 Double.NaN, false);
+        if (ok) {
+            // Para que el TeleOp siga desde aquí (posición, Hive y torreta).
+            PoseStorage.save(x, y, h, GOAL_X_IN, GOAL_Y_IN, aimer.getAngle());
+        }
     }
 
     private void stopDrive() {
