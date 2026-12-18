@@ -47,9 +47,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     // CANCHA (pulgadas), respecto a donde arranca el robot
     // =====================================================================
     // Origen = centro del robot al dar START. X = hacia el frente del robot al arrancar,
-    // Y = hacia su izquierda. El robot arranca viendo la Hive, que está ~30 cm enfrente
-    // (medido del CENTRO del robot al centro de la Hive). Antes era 70".
-    private static final double GOAL_X_IN = 30.0 / 2.54; // ≈ 11.8"
+    // Y = hacia su izquierda. El robot arranca viendo la Hive, que está ~1.60 m enfrente, medido
+    // POR EL PISO del centro del robot al centro de la Hive.
+    private static final double GOAL_X_IN = 160.0 / 2.54; // ≈ 63"
     private static final double GOAL_Y_IN = 0.0;
 
     // =====================================================================
