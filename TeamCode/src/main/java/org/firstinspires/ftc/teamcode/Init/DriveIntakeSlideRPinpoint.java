@@ -28,16 +28,19 @@ import java.util.List;
  * La torreta llega hasta 90° a la izquierda y 270° a la derecha.
  * Antes de dar START: robot en su marca del Loading Zone rojo, VIENDO la Hive.
  *
- * Gamepad 1: stick izq. = mover, stick der. = girar, A = lento,
- *            Y = servos de empuje abajo, X = servos de empuje arriba,
+ * Gamepad 1 (chasis y tope):
+ *            stick izq. = mover, stick der. = girar, R1 = lento,
  *            BACK = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
+ *            A = abrir el tope, X = cerrar el tope.
+ * Gamepad 2 (intake, shooter, torreta y servos de empuje):
  *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
- *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1.
- * Gamepad 2: dpad derecha/izquierda = RPM +/- 25, B = apagar shooter,
- *            X = cerrar el tope, A = abrir el tope,
- *            stick der. = torreta a mano (mientras lo mueves), dpad abajo = centrar torreta,
- *            dpad arriba = activar/desactivar la torreta (desactivada se queda quieta, pero
- *            sigue sabiendo dónde está la Hive: al activarla apunta directo).
+ *            R2 = agarrar solo con mI1, L2 = soltar solo con mI1,
+ *            dpad arriba = prender shooter (SHOOTER_ON_TICKS), dpad abajo = apagarlo,
+ *            dpad derecha = apagar/prender la torreta (apagada se queda quieta, pero sigue
+ *            sabiendo dónde está la Hive: al prenderla apunta directo),
+ *            dpad izquierda = centrar la torreta (mientras lo presionas),
+ *            stick der. = torreta a mano (mientras lo mueves),
+ *            Y = subir/bajar los servos de empuje (cada vez que se presiona).
  */
 @TeleOp(name = "LimelightTurretR_Pinpoint", group = "TeleOp")
 @Config
@@ -92,7 +95,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private static final String EMPUJE_IZQUIERDO_NAME = "EmpujeIzquierdo";
     public static double EmpujeI_Arriba = 0.45;
     public static double EmpujeI_Abajo = 1;
-    // Tope (gamepad 2): X lo cierra, A lo abre.
+    // Tope (gamepad 1): A lo abre, X lo cierra.
     private static final String TOPE_NAME = "tope";
     public static double TOPE_CERRADO = 0.0;
     public static double TOPE_ABIERTO = 0.18;
@@ -145,6 +148,8 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
     private ElapsedTime telemetryTimer = new ElapsedTime();
 
     public static double targetRPM = 0.0;
+    // Velocidad del shooter al prenderlo con dpad arriba (gamepad 2), en ticks/s del encoder.
+    public static double SHOOTER_ON_TICKS = 910.0;
 
     private static double INTAKE_POWER_SCALE = 1.0; // 100% (antes 0.8)
 
@@ -208,7 +213,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             telemetry.addLine("!! Servo \"" + EMPUJE_IZQUIERDO_NAME + "\" NO ENCONTRADO.");
         }
         if (tope == null) {
-            telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: X/A del gamepad 2 no lo mueven.");
+            telemetry.addLine("!! Servo \"" + TOPE_NAME + "\" NO ENCONTRADO: A/X del gamepad 1 no lo mueven.");
         }
         if (fromAuto) {
             telemetry.addLine("Sigue desde el AUTÓNOMO: no muevas el robot ni la torreta antes de START.");
@@ -241,11 +246,10 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
         }
 
         boolean lastDpadRight = false;
-        boolean lastDpadLeft = false;
-
-        boolean lastDpadUp = false;
         boolean turretEnabled = true;
         boolean topeAbierto = false;
+        boolean empujeArriba = false;
+        boolean lastY2 = false;
         double goodX = 0.0, goodY = 0.0, goodHeading = 0.0;
         boolean poseOk = false;
         aimer.start();
@@ -281,13 +285,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 2. TORRETA (apunta a la Hive con la odometría)
             // =========================================================
-            // dpad arriba: activa/desactiva el apuntado. La odometría se sigue actualizando
-            // siempre, así que al activarla apunta directo.
-            boolean dpadUp = gamepad2.dpad_up;
-            if (dpadUp && !lastDpadUp) {
+            // dpad derecha (gamepad 2): apaga/prende el apuntado. La odometría se sigue
+            // actualizando siempre, así que al prenderla apunta directo.
+            boolean dpadRight = gamepad2.dpad_right;
+            if (dpadRight && !lastDpadRight) {
                 turretEnabled = !turretEnabled;
             }
-            lastDpadUp = dpadUp;
+            lastDpadRight = dpadRight;
 
             double manualTurret = Math.abs(gamepad2.right_stick_x) > 0.1
                     ? gamepad2.right_stick_x * MANUAL_TURRET_POWER : Double.NaN;
@@ -295,45 +299,34 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 manualTurret = 0.0; // desactivada: quieta (el stick la sigue moviendo a mano)
             }
             aimer.update(pinpoint != null && poseOk, odomX, odomY, headingDeg, chassisTurnDps,
-                    manualTurret, gamepad2.dpad_down);
+                    manualTurret, gamepad2.dpad_left); // dpad izquierda = centrar
 
-            // Servos de empuje (juntos): Y = abajo, X = arriba.
-            if (gamepad1.y) {
-                if (empujeD != null) empujeD.setPosition(EmpujeD_Abajo);
-                if (empujeI != null) empujeI.setPosition(EmpujeI_Abajo);
-            } else if (gamepad1.x) {
-                if (empujeD != null) empujeD.setPosition(EmpujeD_Arriba);
-                if (empujeI != null) empujeI.setPosition(EmpujeI_Arriba);
+            // Servos de empuje (gamepad 2): Y los sube y los baja (juntos).
+            boolean y2 = gamepad2.y;
+            if (y2 && !lastY2) {
+                empujeArriba = !empujeArriba;
+                if (empujeD != null) empujeD.setPosition(empujeArriba ? EmpujeD_Arriba : EmpujeD_Abajo);
+                if (empujeI != null) empujeI.setPosition(empujeArriba ? EmpujeI_Arriba : EmpujeI_Abajo);
             }
+            lastY2 = y2;
 
-            // Tope (gamepad 2): X lo cierra, A lo abre.
+            // Tope (gamepad 1): A lo abre, X lo cierra.
             if (tope != null) {
-                if (gamepad2.x) {
-                    tope.setPosition(TOPE_CERRADO);
-                    topeAbierto = false;
-                } else if (gamepad2.a) {
+                if (gamepad1.a) {
                     tope.setPosition(TOPE_ABIERTO);
                     topeAbierto = true;
+                } else if (gamepad1.x) {
+                    tope.setPosition(TOPE_CERRADO);
+                    topeAbierto = false;
                 }
             }
 
             // =========================================================
-            // 3. GAMEPAD 2: CONTROL DE RPM (DE 25 EN 25)
+            // 3. GAMEPAD 2: SHOOTER (dpad arriba prende, dpad abajo apaga)
             // =========================================================
-            boolean currentDpadRight = gamepad2.dpad_right;
-            if (currentDpadRight && !lastDpadRight) {
-                targetRPM += 25.0;
-            }
-            lastDpadRight = currentDpadRight;
-
-            boolean currentDpadLeft = gamepad2.dpad_left;
-            if (currentDpadLeft && !lastDpadLeft) {
-                targetRPM -= 25.0;
-                if (targetRPM < 0) targetRPM = 0.0;
-            }
-            lastDpadLeft = currentDpadLeft;
-
-            if (gamepad2.b) { // apagar shooter (antes X; X ahora cierra el tope)
+            if (gamepad2.dpad_up) {
+                targetRPM = SHOOTER_ON_TICKS;
+            } else if (gamepad2.dpad_down) {
                 targetRPM = 0.0;
             }
 
@@ -346,7 +339,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             double currentRPM = shooterRpmFiltered;
             // ¿El intake está metiendo pelotas? (R1 = los dos motores, R2 = solo mI1)
             boolean intakeFeeding = targetRPM > 0
-                    && (gamepad1.right_bumper || gamepad1.right_trigger > 0.2);
+                    && (gamepad2.right_bumper || gamepad2.right_trigger > 0.2);
 
             double error = targetRPM - currentRPM;
             double dt = pidTimer.seconds();
@@ -405,7 +398,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             // =========================================================
             // 5. GAMEPAD 1: CHASIS FIELD-CENTRIC (lento con "A") E INTAKE DE DOS MOTORES (AL 100%)
             // =========================================================
-            double driveScale = gamepad1.a ? SHOOT_SPEED_SCALE : 1.0;
+            double driveScale = gamepad1.right_bumper ? SHOOT_SPEED_SCALE : 1.0; // R1 = lento
             if (gamepad1.back && pinpoint != null) {
                 // Recalibra el frente: SOLO con el robot viendo hacia donde arrancó.
                 pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, odomX, odomY, AngleUnit.DEGREES, 0));
@@ -418,24 +411,24 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             double robotRight = fieldFwd * Math.sin(hRad) + fieldRight * Math.cos(hRad);
             chassis.move2(-robotFwd, robotRight, gamepad1.right_stick_x * driveScale);
 
-            // Intake:
+            // Intake (gamepad 2):
             // - R1 (right_bumper) agarra con mI1 y mI2 juntos; L1 (left_bumper) suelta los dos juntos.
             // - R2 (right_trigger) agarra SOLO con mI1; L2 (left_trigger) suelta SOLO con mI1.
             // Los gatillos (R2/L2) mandan sobre los bumpers en mI1, por si se presionan a la vez.
             double mi1Power = 0.0;
             double mi2Power = 0.0;
 
-            if (gamepad1.right_bumper) {
+            if (gamepad2.right_bumper) {
                 mi1Power = 1.0 * INTAKE_POWER_SCALE;
                 mi2Power = 0.75 * INTAKE_POWER_SCALE;
-            } else if (gamepad1.left_bumper) {
+            } else if (gamepad2.left_bumper) {
                 mi1Power = -1.0 * INTAKE_POWER_SCALE;
                 mi2Power = -1.0 * INTAKE_POWER_SCALE;
             }
 
-            if (gamepad1.right_trigger > 0.2) {
+            if (gamepad2.right_trigger > 0.2) {
                 mi1Power = 1.0 * INTAKE_POWER_SCALE;
-            } else if (gamepad1.left_trigger > 0.2) {
+            } else if (gamepad2.left_trigger > 0.2) {
                 mi1Power = -1.0 * INTAKE_POWER_SCALE;
             }
 
@@ -457,13 +450,13 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 double distToHiveIn = Math.hypot(goalX - odomX, goalY - odomY);
                 telemetry.addData("DISTANCIA A LA HIVE / RPM", "%.2f m  /  %.0f RPM",
                         distToHiveIn * 0.0254, targetRPM);
-                telemetry.addData("Torreta (dpad arriba activa/desactiva)",
+                telemetry.addData("Torreta (dpad derecha apaga/prende)",
                         turretEnabled ? aimer.getMode() : "DESACTIVADA (sigue la Hive en memoria)");
                 telemetry.addData("Ángulo actual / objetivo", "%.0f° / %.0f°", aimer.getAngle(), aimer.getTarget());
-                telemetry.addData("Empuje derecho / izquierdo (Y abajo, X arriba)", "%s / %s",
+                telemetry.addData("Empuje derecho / izquierdo (Y del gamepad 2)", "%s / %s",
                         empujeD != null ? String.format("%.2f", empujeD.getPosition()) : "-",
                         empujeI != null ? String.format("%.2f", empujeI.getPosition()) : "-");
-                telemetry.addData("Tope (gamepad 2: X cierra, A abre)", tope == null ? "-" : (topeAbierto ? "ABIERTO" : "CERRADO"));
+                telemetry.addData("Tope (gamepad 1: A abre, X cierra)", tope == null ? "-" : (topeAbierto ? "ABIERTO" : "CERRADO"));
                 telemetry.addData("Odometría X / Y / heading", "%.1f\" / %.1f\" / %.0f°",
                         odomX, odomY, headingDeg);
                 telemetry.addData("Shooter Target / Actual", "%.0f / %.0f RPM", targetRPM, currentRPM);
