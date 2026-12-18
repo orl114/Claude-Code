@@ -21,7 +21,7 @@ import java.util.List;
  * Autónomo con disparo y luego diagonal:
  * 1. Abre el tope y prende el shooter (SHOOT_TICKS = 920 ticks/s, mismo PID que el TeleOp).
  * 2. Espera a que el shooter llegue a 920 ticks/s (máximo SPINUP_MAX_S).
- * 3. Al llegar, prende el intake 3 s. Luego se apagan shooter e intake.
+ * 3. Al llegar, prende el intake 4 s. Luego se apagan shooter e intake.
  * 4. Se desliza 24" a la IZQUIERDA (sin girar).
  * 5. Se va en DIAGONAL (DIAGONAL_ANGLE_DEG hacia la izquierda, DIAGONAL_DISTANCE_IN de largo),
  *    medida desde donde quedó después del deslizamiento.
@@ -38,7 +38,7 @@ public class A_RojoDiagonalConDisparo extends LinearOpMode {
     private static final double SHOOT_TICKS = 920.0;
     private static final double READY_TOLERANCE_TICKS = 15.0; // "llegó" = a menos de esto de SHOOT_TICKS
     private static final double SPINUP_MAX_S = 4.0;           // si no llega en este tiempo, alimenta igual
-    private static final double FEED_S = 3.0;                 // intake prendido al llegar
+    private static final double FEED_S = 4.0;                 // intake prendido al llegar
     // Intake igual que R1 en el TeleOp DriveIntakeSlideRPinpoint: mI1 al 100%, mI2 al 75%,
     // y los dos bajan a INTAKE_RECOVERY (65%) si el shooter está más de INTAKE_THRESHOLD_RPM abajo.
     private static final double INTAKE_MI1_POWER = 1.0;
