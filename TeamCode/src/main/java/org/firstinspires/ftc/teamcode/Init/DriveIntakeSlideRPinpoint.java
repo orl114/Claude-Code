@@ -21,7 +21,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
 import java.util.List;
 
 /**
- * TeleOp principal: chasis field-centric, torreta que apunta a la Hive con la odometría
+ * TeleOp principal: chasis robot-centric, torreta que apunta a la Hive con la odometría
  * (goBILDA Pinpoint), shooter con PID e intake de dos motores.
  *
  * Antes de dar INIT: torreta apuntando AL FRENTE (ahí se pone su cero).
@@ -30,7 +30,7 @@ import java.util.List;
  *
  * Gamepad 1 (chasis y tope):
  *            stick izq. = mover, stick der. = girar, R1 = lento,
- *            BACK = recalibrar el frente (solo con el robot viendo hacia donde arrancó),
+ *            BACK = recalibrar el frente para la torreta (solo con el robot viendo hacia donde arrancó),
  *            A = abrir el tope, X = cerrar el tope.
  * Gamepad 2 (intake, shooter, torreta y servos de empuje):
  *            R1 = agarrar con los dos motores, L1 = soltar con los dos,
@@ -396,7 +396,7 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
             }
 
             // =========================================================
-            // 5. GAMEPAD 1: CHASIS FIELD-CENTRIC (lento con "A") E INTAKE DE DOS MOTORES (AL 100%)
+            // 5. GAMEPAD 1: CHASIS ROBOT-CENTRIC (lento con R1) E INTAKE DE DOS MOTORES (AL 100%)
             // =========================================================
             double driveScale = gamepad1.right_bumper ? SHOOT_SPEED_SCALE : 1.0; // R1 = lento
             if (gamepad1.back && pinpoint != null) {
@@ -404,11 +404,9 @@ public class DriveIntakeSlideRPinpoint extends LinearOpMode {
                 pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, odomX, odomY, AngleUnit.DEGREES, 0));
                 headingDeg = 0.0;
             }
-            double hRad = Math.toRadians(headingDeg);
-            double fieldFwd = -gamepad1.left_stick_y * driveScale;  // adelante del campo
-            double fieldRight = gamepad1.left_stick_x * driveScale; // derecha del campo
-            double robotFwd = fieldFwd * Math.cos(hRad) - fieldRight * Math.sin(hRad);
-            double robotRight = fieldFwd * Math.sin(hRad) + fieldRight * Math.cos(hRad);
+            // Robot-centric: "adelante" en el stick es siempre el frente del robot.
+            double robotFwd = -gamepad1.left_stick_y * driveScale;
+            double robotRight = gamepad1.left_stick_x * driveScale;
             chassis.move2(-robotFwd, robotRight, gamepad1.right_stick_x * driveScale);
 
             // Intake (gamepad 2):
