@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:escena_fragmento",
+      "materials": {
+        "default": "entity_emissive"
+      },
+      "textures": {
+        "default": "textures/entity/cristal"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.escena_fragmento"
+      },
+      "animations": {
+        "mover": "animation.doscielos.escena_fragmento"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.metal"
+      ]
+    }
+  }
+}

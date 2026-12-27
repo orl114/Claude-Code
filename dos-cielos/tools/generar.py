@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 RAIZ = Path(__file__).resolve().parent.parent
 BP, RP = RAIZ / "BP", RAIZ / "RP"
 NS = "doscielos:"
-VERSION = [0, 3, 0]
+VERSION = [0, 4, 0]
 MOTOR = [1, 21, 100]
 U = dict(bp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a01", datos="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a02",
          script="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a03", rp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a04",
@@ -85,9 +85,10 @@ entidad("orbita_aros", {"aros": {"type": "int", "range": [0, 7], "default": 7, "
 entidad("orbita_metal", {"activo": booleano})
 entidad("aro", {"cargado": booleano})
 entidad("chatarra")
-entidad("escena_aro", {"cargado": booleano, "gira": booleano,
+entidad("escena_aro", {"cargado": booleano, "gira": booleano, "inestable": booleano,
                        "tam": {"type": "float", "range": [0.0, 3.0], "default": 0.12, "client_sync": True}})
 entidad("escena_roca")
+entidad("escena_fragmento")
 entidad("escena_soporte")
 entidad("escena_planeta", {"lejos": booleano, "oculto": booleano, "agrietado": booleano})
 
@@ -168,6 +169,8 @@ geometria("escena_roca", [{"name": "raiz", "pivot": [0, 0, 0]}, {"name": "bloque
     cubo_uv([-12, -9, -10], [24, 18, 20], 4, 4, 24), cubo_uv([-7, 4, -7], [16, 12, 14], 30, 20, 20, [0, 8, 0], [12, 30, 8]),
     cubo_uv([-6, -18, -5], [11, 14, 11], 10, 34, 20, [0, -10, 0], [-10, 20, 14])]}], tam=96, caja=(5, 5, [0, 0, 0]))
 
+geometria("escena_fragmento", [{"name": "raiz", "pivot": [0, 0, 0]}, {"name": "bloque", "parent": "raiz", "pivot": [0, 0, 0], "cubes": [
+    cubo_uv([-34, -8, -8], [40, 16, 16], 0, 0, 14), cubo_uv([4, -7, -7], [28, 14, 14], 14, 14, 14, [4, 0, 0], [0, 18, 12])]}], caja=(8, 8, [0, 0, 0]))
 geometria("escena_soporte", [{"name": "raiz", "pivot": [0, 0, 0]}, {"name": "bloque", "parent": "raiz", "pivot": [0, 0, 0], "cubes": [
     cubo_uv([-5, -26, -5], [10, 52, 10], 0, 0, 14), cubo_uv([-14, 22, -8], [28, 6, 16], 0, 16, 14),
     cubo_uv([-14, -28, -8], [28, 6, 16], 0, 16, 14), cubo_uv([-10, -8, -10], [20, 16, 20], 14, 16, 14, [0, 0, 0], [0, 45, 0])]}],
@@ -216,10 +219,13 @@ for i in range(6):
                               "position": [0, f"math.sin(query.life_time * 80.0 + {i*60}) * 2.0", 0]}
 escribir(RP / "animations/doscielos.animation.json", {"format_version": "1.8.0", "animations": {
     **animacion("orbita_aros", h_aros), **animacion("orbita_metal", h_metal),
-    **animacion("escena_aro", {"aro": {"rotation": ["variable.vuelo * math.sin(query.life_time * 150.0) * 75.0", "variable.vuelo * query.life_time * 260.0", "variable.vuelo * math.cos(query.life_time * 110.0) * 40.0"],
+    **animacion("escena_aro", {"aro": {"rotation": ["variable.vuelo * math.sin(variable.giro * 0.6) * 75.0 + variable.fallo * math.sin(query.life_time * 1900.0) * 5.0",
+                                                    "variable.vuelo * variable.giro",
+                                                    "variable.vuelo * math.cos(variable.giro * 0.45) * 40.0 + variable.fallo * math.sin(query.life_time * 2300.0) * 5.0"],
                                        "scale": "variable.tam"}}),
     **animacion("escena_soporte", {"bloque": {"rotation": ["math.max(0.0, 1.4 - query.life_time) * 160.0", "query.life_time * 20.0", 0]}}),
     **animacion("escena_roca", {"bloque": {"rotation": ["query.life_time * 14.0", "query.life_time * 22.0", 0]}}),
+    **animacion("escena_fragmento", {"bloque": {"rotation": ["query.life_time * 190.0", "query.life_time * 130.0", "query.life_time * 80.0"]}}),
     **animacion("escena_planeta", {"raiz": {"scale": "variable.tam"}, "esfera": {"rotation": [0, "query.life_time * 4.0", 0]},
                                    "luna": {"rotation": [0, "query.life_time * -9.0", 0]}}),
     **animacion("aro", {"aro": {"rotation": ["query.life_time * 260.0", "query.life_time * 140.0", "query.life_time * 720.0"]}}),
@@ -264,10 +270,14 @@ cliente("orbita_aros", "orbita_aros", cristal, "entity_emissive", True)
 cliente("aro", "aro", cristal, "entity_emissive")
 # Al llegar a su lugar el giro se apaga poco a poco hasta quedar plano y encajar en la flor.
 cliente("escena_aro", "aro", cristal, "entity_emissive", guion={
-    "initialize": ["variable.tam = 0.12;", "variable.vuelo = 1.0;"],
+    "initialize": ["variable.tam = 0.12;", "variable.vuelo = 1.0;", "variable.giro = 0.0;", "variable.fallo = 0.0;"],
     "pre_animation": [
-        f"variable.tam = variable.tam + (query.property('{NS}tam') - variable.tam) * math.min(1.0, query.delta_time * 5.0);",
+        # Mientras más grande el aro, más lento y pesado gira
+        "variable.giro = variable.giro + query.delta_time * 620.0 / (0.7 + variable.tam);",
+        f"variable.fallo = variable.fallo + ((query.property('{NS}inestable') ? 1.0 : 0.0) - variable.fallo) * math.min(1.0, query.delta_time * 1.5);",
+        f"variable.tam = variable.tam + (query.property('{NS}tam') - variable.tam) * math.min(1.0, query.delta_time * 9.0);",
         f"variable.vuelo = variable.vuelo + ((query.property('{NS}gira') ? 1.0 : 0.0) - variable.vuelo) * math.min(1.0, query.delta_time * 2.5);"]})
+cliente("escena_fragmento", "metal", {"default": "cristal"}, "entity_emissive")
 cliente("escena_roca", "metal", {"default": "planeta"}, "entity")
 cliente("escena_soporte", "metal", {"default": "metal"}, "entity")
 cliente("escena_planeta", "planeta", {"default": "planeta", "roto": "planeta_roto"}, "entity_emissive", guion={

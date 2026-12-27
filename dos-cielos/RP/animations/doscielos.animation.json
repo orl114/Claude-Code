@@ -196,9 +196,9 @@
       "bones": {
         "aro": {
           "rotation": [
-            "variable.vuelo * math.sin(query.life_time * 150.0) * 75.0",
-            "variable.vuelo * query.life_time * 260.0",
-            "variable.vuelo * math.cos(query.life_time * 110.0) * 40.0"
+            "variable.vuelo * math.sin(variable.giro * 0.6) * 75.0 + variable.fallo * math.sin(query.life_time * 1900.0) * 5.0",
+            "variable.vuelo * variable.giro",
+            "variable.vuelo * math.cos(variable.giro * 0.45) * 40.0 + variable.fallo * math.sin(query.life_time * 2300.0) * 5.0"
           ],
           "scale": "variable.tam"
         }
@@ -224,6 +224,18 @@
             "query.life_time * 14.0",
             "query.life_time * 22.0",
             0
+          ]
+        }
+      }
+    },
+    "animation.doscielos.escena_fragmento": {
+      "loop": true,
+      "bones": {
+        "bloque": {
+          "rotation": [
+            "query.life_time * 190.0",
+            "query.life_time * 130.0",
+            "query.life_time * 80.0"
           ]
         }
       }

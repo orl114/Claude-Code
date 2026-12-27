@@ -16,6 +16,11 @@
           "default": false,
           "client_sync": true
         },
+        "doscielos:inestable": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
         "doscielos:tam": {
           "type": "float",
           "range": [

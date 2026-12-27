@@ -3,7 +3,12 @@ import { world, system, EasingType } from "@minecraft/server";
 
 const NS = "doscielos:";
 // Momentos de la escena, en ticks (20 = 1 segundo)
-const T = { aros: 50, subida: 90, corona: 200, dorar: 230, cierre: 345, onda: 365, destello: 455, fin: 540 };
+const T = {
+  juntar: 15, aros: 50, subida: 90, corona: 200, dorar: 230,
+  falla: 335, reparar: 420, cierre: 475, onda: 495, destello: 585, fin: 670,
+};
+const ROTURAS = [{ aro: 3, t: 368 }, { aro: 5, t: 396 }]; // pétalos que se rompen
+const GOLPES = [[0.3, 0.6], [0.6, 1.4], [0.88, 2.4]]; // [avance de la subida, tamaño]
 const AROS = 7, PIEZAS = 14, ROCAS = 10;
 const TAM = 2.4; // escala final de cada aro
 const PASO = 3.5 * TAM * Math.sqrt(3); // distancia entre centros para que los hexágonos encajen
@@ -79,7 +84,7 @@ export function alternarEscena(p, ligera = false) {
   if (suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
   escena = {
     dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0,
-    entidades: [], aros: [], corona: [], rocas: [],
+    entidades: [], aros: [], corona: [], rocas: [], trozos: [],
     publico: p.dimension.getPlayers({ location: p.location, maxDistance: 48 }),
   };
   escena.planeta = crear("escena_planeta", mas(base, 0, PLANETA_LEJOS, 0));
@@ -97,10 +102,31 @@ export function alternarEscena(p, ligera = false) {
 
 /** Lugar de cada aro en la flor: uno al centro y seis pétalos. */
 function petalo(i, cierre) {
-  if (i === 0) return mas(escena.centro, 0, ALTO_FLOR + cierre * 5, 0);
+  const alto = ALTO_FLOR - escena.presion;
+  if (i === 0) return mas(escena.centro, 0, alto + cierre * 5, 0);
   const a = ((i - 1) / 6) * Math.PI * 2;
   const r = PASO * (1 - cierre * 0.55);
-  return mas(escena.centro, Math.sin(a) * r, ALTO_FLOR + cierre * 2, Math.cos(a) * r);
+  return mas(escena.centro, Math.sin(a) * r, alto + cierre * 2, Math.cos(a) * r);
+}
+
+/** Rompe un aro: estalla en seis barras que salen volando y caen. */
+function romper(i) {
+  const a = escena.aros[i];
+  if (!a || a.roto) return;
+  a.roto = true;
+  intentar(() => a.ent.remove());
+  for (let k = 0; k < 6; k++) {
+    const g = (k / 6) * Math.PI * 2;
+    const pos = mas(a.pos, Math.sin(g) * 7, 0, Math.cos(g) * 7);
+    escena.trozos.push({
+      ent: crear("escena_fragmento", pos), pos,
+      v: { x: Math.sin(g) * 0.25 + (Math.random() - 0.5) * 0.2, y: 0.15 + Math.random() * 0.3, z: Math.cos(g) * 0.25 + (Math.random() - 0.5) * 0.2 },
+    });
+    linea("chispa_cometa", a.pos, pos, 3);
+  }
+  sonar("random.glass", 0.5);
+  sonar("random.explode", 1.3, 0.7);
+  temblar(0.6, 1);
 }
 
 function camaras(t) {
@@ -110,7 +136,9 @@ function camaras(t) {
   if (t === 0) toma(en(o, 5, 2.5, 1), en(o, 4, -2, 1.3), mas(o, 0, 1.8, 0), 4);
   if (t === 78) toma(en(c, -44, 12, 5), en(c, -36, -4, 9), mas(c, 0, 25, 0), 7);
   if (t === 225) toma(en(c, -13, 9, 2), en(c, -9, -9, 3), mas(c, 0, 30, 0), 5.5);
-  if (t === 335) toma(en(c, -58, 6, 16), en(c, -64, -6, 20), mas(c, 0, 36, 0), 9);
+  if (t === T.falla + 8) toma(en(c, -20, 20, 7), en(c, -15, 24, 9), petalo(3, 0), 4);
+  if (t === T.reparar - 4) toma(en(c, -30, -16, 6), en(c, -34, 2, 10), mas(c, 0, 25, 0), 3);
+  if (t === T.cierre - 12) toma(en(c, -58, 6, 16), en(c, -64, -6, 20), mas(c, 0, 36, 0), 9);
   if (escena.travelling?.en === t) escena.travelling.fn();
 }
 
@@ -118,18 +146,23 @@ function avanzar() {
   if (!escena) return;
   if (!escena.publico.some((p) => p.isValid) || !escena.planeta.isValid) { terminarEscena(); return; }
   const { centro: c, t } = escena;
+  // El planeta gana terreno hasta que el metal refuerza la flor
+  escena.presion = 5 * suave((t - T.falla) / 70) * (1 - suave((t - T.reparar - 20) / 30));
+  const peligro = t >= T.falla && t < T.reparar + 30;
   camaras(t);
 
   // Planeta: baja, choca contra la flor, se agrieta y sale empujado
   let alto = PLANETA_LEJOS + (PLANETA_CHOQUE - PLANETA_LEJOS) * suave(t / T.dorar);
   if (t >= T.onda) alto += 60 * suave((t - T.onda) / (T.destello - T.onda));
   const tiembla = t >= T.dorar && t < T.onda ? Math.sin(t * 1.7) * 0.3 : 0;
-  mover(escena.planeta, mas(c, tiembla, alto, 0));
+  mover(escena.planeta, mas(c, tiembla * (peligro ? 2.5 : 1), alto - escena.presion, 0));
   if (t === T.dorar) {
     intentar(() => escena.planeta.setProperty(NS + "agrietado", true));
     sonar("random.explode", 0.5);
     temblar(0.5, 1);
   }
+  if (peligro && t % 10 === 0) temblar(0.25 + escena.presion * 0.05, 0.6);
+  if (peligro && t % 14 === 0) sonar("block.bell.hit", 0.5, 0.7);
   if (t % 40 === 0 && t < T.onda) { temblar(0.12 + t / 1800, 2); sonar("mob.ravager.roar", 0.4, 0.4); }
 
   // Rocas y polvo que se levantan del suelo
@@ -147,32 +180,73 @@ function avanzar() {
     chispa("polvo", mas(c, Math.cos(a) * r, 0.3, Math.sin(a) * r));
   }
 
-  // Aros: salen del jugador, se elevan en espiral girando y crecen hasta encajar
-  if (t >= T.aros && (t - T.aros) % 14 === 0 && escena.aros.length < AROS) {
-    const ent = crear("escena_aro", mas(escena.origen, 0, 1.4, 0));
-    intentar(() => ent.setProperty(NS + "gira", true));
-    escena.aros.push({ ent, nace: t });
-    sonar("item.trident.throw", 0.8 + escena.aros.length * 0.1);
+  // Aros: se juntan alrededor del jugador girando cada vez más rápido
+  if (t === T.juntar) {
+    for (let i = 0; i < AROS; i++) {
+      const ent = crear("escena_aro", mas(escena.origen, 0, 1.4, 0));
+      intentar(() => ent.setProperty(NS + "gira", true));
+      escena.aros.push({ ent, nace: T.aros + i * 14, golpe: 0 });
+    }
+    sonar("beacon.activate", 1.4);
   }
   const cierre = suave((t - T.cierre) / (T.onda - T.cierre)) * (1 - suave((t - T.onda) / 12));
   escena.aros.forEach((a, i) => {
+    if (a.roto) return;
     const n = Math.min(1, (t - a.nace) / T.subida);
     const meta = petalo(i, cierre);
+    const e = t - T.juntar;
+    const vuelta = (i / AROS) * Math.PI * 2 + e * e * 0.004;
+    const salida = mas(escena.origen, Math.cos(vuelta) * 1.6, 1.4, Math.sin(vuelta) * 1.6);
     let pos = meta;
-    if (n < 1) {
+    if (n < 0) pos = salida;
+    else if (n < 1) {
+      if (t === a.nace) {
+        a.salida = salida;
+        sonar("item.trident.riptide_1", 0.8 + i * 0.08);
+        linea("chispa_cometa", salida, mas(salida, 0, 5, 0), 6);
+      }
+      // Arranca de golpe y frena al ganar tamaño
+      const avance = 1 - (1 - n) ** 2.6;
       const radio = Math.sin(n * Math.PI) * 9;
-      const giro = n * Math.PI * 3 + i * 0.9;
-      const recto = mezcla(mas(escena.origen, 0, 1.4, 0), meta, suave(n));
-      pos = mas(recto, Math.cos(giro) * radio, 0, Math.sin(giro) * radio);
-      if (t % 3 === 0) intentar(() => a.ent.setProperty(NS + "tam", 0.12 + (TAM - 0.12) * suave(n)));
+      const giro = avance * Math.PI * 3 + i * 0.9;
+      pos = mas(mezcla(a.salida, meta, avance), Math.cos(giro) * radio, 0, Math.sin(giro) * radio);
       if (t % (escena.ligera ? 4 : 2) === 0) chispa("chispa_cometa", pos);
     } else if (!a.lista) {
       a.lista = true;
-      intentar(() => { a.ent.setProperty(NS + "tam", TAM); a.ent.setProperty(NS + "gira", false); });
+      intentar(() => a.ent.setProperty(NS + "gira", false));
       sonar("random.glass", 0.6 + i * 0.1, 0.5);
     }
+    // Crece en tres golpes
+    if (a.golpe < GOLPES.length && n >= GOLPES[a.golpe][0]) {
+      const tam = GOLPES[a.golpe++][1];
+      intentar(() => a.ent.setProperty(NS + "tam", tam));
+      sonar("conduit.activate", 1.5 - a.golpe * 0.3, 0.6);
+      if (a.golpe === GOLPES.length) temblar(0.15, 0.4);
+      for (let k = cuantas(8); k > 0; k--) chispa("chispa_cometa", mas(pos, Math.cos(k) * tam * 3, 0, Math.sin(k) * tam * 3));
+    }
+    // A punto de fallar: vibran y la luz parpadea
+    if (peligro) {
+      const f = 0.1 + escena.presion * 0.07;
+      pos = mas(pos, (Math.random() - 0.5) * f, (Math.random() - 0.5) * f, (Math.random() - 0.5) * f);
+      if (t % 4 === i % 4) intentar(() => a.ent.setProperty(NS + "cargado", Math.random() > 0.45));
+      if (t % 9 === i) chispa("chispa_cometa", pos);
+    }
+    if (t === T.falla) intentar(() => a.ent.setProperty(NS + "inestable", true));
+    if (t === T.reparar + 30) intentar(() => { a.ent.setProperty(NS + "inestable", false); a.ent.setProperty(NS + "cargado", true); });
     a.pos = pos;
     mover(a.ent, pos);
+  });
+  for (const x of ROTURAS) {
+    if (t === x.t - 14) sonar("random.anvil_land", 0.5);
+    if (t === x.t) romper(x.aro);
+  }
+  escena.trozos = escena.trozos.filter((x) => {
+    x.v.y -= 0.03;
+    x.pos = mas(x.pos, x.v.x, x.v.y, x.v.z);
+    if (x.pos.y > c.y - 1) { mover(x.ent, x.pos); return true; }
+    chispa("polvo", mas(x.pos, 0, 1, 0));
+    intentar(() => x.ent.remove());
+    return false;
   });
 
   // Corona de metal: se arma alrededor y suelta rayos cobrizos hacia los pétalos
@@ -180,17 +254,28 @@ function avanzar() {
     const a = (escena.corona.length / PIEZAS) * Math.PI * 2;
     escena.corona.push({ ent: crear("escena_soporte", mas(c, Math.cos(a) * 18, 0, Math.sin(a) * 18)), nace: t, a });
   }
-  for (const s of escena.corona) {
+  escena.corona.forEach((s, k) => {
     const n = suave((t - s.nace) / 30);
     const giro = s.a + (t - T.corona) * 0.025;
     const cae = t > T.destello ? (t - T.destello) ** 2 * 0.012 : 0;
     s.pos = mas(c, Math.cos(giro) * (18 + 9 * n), Math.max(0, (ALTO_FLOR - 1 + Math.sin(giro * 2) * 2.5) * n - cae), Math.sin(giro) * (18 + 9 * n));
+    // Doce piezas tapan los huecos de los dos aros rotos, seis en cada uno
+    const hueco = ROTURAS[Math.floor(k / 6)];
+    if (hueco && t >= T.reparar) {
+      const m = suave((t - T.reparar - (k % 6) * 3) / 16);
+      const g = ((k % 6) / 6) * Math.PI * 2;
+      const lugar = petalo(hueco.aro, cierre);
+      s.pos = mezcla(s.pos, mas(lugar, Math.sin(g) * 6.6, -cae, Math.cos(g) * 6.6), m);
+      if (s.pos.y < c.y) s.pos.y = c.y;
+      if (m > 0 && m < 1) chispa("chispa_metal", s.pos);
+      if (m === 1 && !s.fija) { s.fija = true; sonar("random.anvil_land", 0.8 + (k % 6) * 0.1, 0.5); }
+    }
     mover(s.ent, s.pos);
-  }
+  });
   if (t > T.dorar && t < T.onda && t % (escena.ligera ? 10 : 5) === 0) {
     const s = escena.corona[Math.floor(Math.random() * escena.corona.length)];
     const a = escena.aros[1 + Math.floor(Math.random() * (AROS - 1))];
-    if (s && a) linea("chispa_metal", s.pos, a.pos, 9);
+    if (s && a && !a.roto) linea("chispa_metal", s.pos, a.pos, 9);
   }
   const turno = (t - T.dorar) / 14;
   if (Number.isInteger(turno) && turno >= 1 && turno <= AROS) {
@@ -223,7 +308,7 @@ function avanzar() {
   }
   if (t === T.destello) {
     intentar(() => escena.planeta.setProperty(NS + "oculto", true));
-    for (const a of escena.aros) intentar(() => a.ent.setProperty(NS + "tam", 0));
+    for (const a of escena.aros) if (!a.roto) intentar(() => a.ent.setProperty(NS + "tam", 0));
     paraTodos((p) => {
       p.runCommand("fog @s remove dc_escena");
       p.onScreenDisplay.setTitle("§bEl cielo vuelve a estar en calma", { fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 });
