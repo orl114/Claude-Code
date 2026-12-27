@@ -1,0 +1,37 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:orbita_aros",
+      "materials": {
+        "default": "entity_emissive"
+      },
+      "textures": {
+        "default": "textures/entity/cristal",
+        "cargado": "textures/entity/cristal_cargado"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.orbita_aros"
+      },
+      "animations": {
+        "mover": "animation.doscielos.orbita_aros"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ],
+        "initialize": [
+          "variable.abre = 0.0;",
+          "variable.vuelta = 0.0;"
+        ],
+        "pre_animation": [
+          "variable.abre = variable.abre + ((query.property('doscielos:activo') ? 1.0 : 0.0) - variable.abre) * math.min(1.0, query.delta_time * 6.0);",
+          "variable.vuelta = variable.vuelta + variable.abre * query.delta_time * 360.0;"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.orbita_aros"
+      ]
+    }
+  }
+}

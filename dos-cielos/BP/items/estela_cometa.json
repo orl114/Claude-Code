@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "doscielos:estela_cometa",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:display_name": {
+        "value": "Estela del Cometa"
+      },
+      "minecraft:icon": "doscielos:estela_cometa",
+      "minecraft:max_stack_size": 1,
+      "minecraft:allow_off_hand": false,
+      "minecraft:can_destroy_in_creative": false,
+      "minecraft:interact_button": "Usar poder",
+      "minecraft:glint": false
+    }
+  }
+}

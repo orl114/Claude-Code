@@ -1,0 +1,80 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.doscielos.orbita_aros": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.piel[query.property('doscielos:cargado')]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.piel": [
+            "Texture.default",
+            "Texture.cargado"
+          ]
+        }
+      },
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "aro1": "query.property('doscielos:aros') > 0"
+        },
+        {
+          "aro2": "query.property('doscielos:aros') > 1"
+        },
+        {
+          "aro3": "query.property('doscielos:aros') > 2"
+        },
+        {
+          "aro4": "query.property('doscielos:aros') > 3"
+        },
+        {
+          "aro5": "query.property('doscielos:aros') > 4"
+        },
+        {
+          "aro6": "query.property('doscielos:aros') > 5"
+        },
+        {
+          "aro7": "query.property('doscielos:aros') > 6"
+        }
+      ]
+    },
+    "controller.render.doscielos.aro": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.piel[query.property('doscielos:cargado')]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.piel": [
+            "Texture.default",
+            "Texture.cargado"
+          ]
+        }
+      }
+    },
+    "controller.render.doscielos.metal": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    }
+  }
+}

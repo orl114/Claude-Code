@@ -1,0 +1,219 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.doscielos.orbita_aros": {
+      "loop": true,
+      "bones": {
+        "giro": {
+          "rotation": [
+            0,
+            "query.life_time * 90.0 + variable.vuelta",
+            0
+          ],
+          "scale": [
+            "1.0 + variable.abre * 0.7",
+            1,
+            "1.0 + variable.abre * 0.7"
+          ]
+        },
+        "aro1": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 0) * 25.0",
+            "query.life_time * 70.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 0) * 1.5",
+            0
+          ]
+        },
+        "aro2": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 51) * 25.0",
+            "query.life_time * 79.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 51) * 1.5",
+            0
+          ]
+        },
+        "aro3": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 102) * 25.0",
+            "query.life_time * 88.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 102) * 1.5",
+            0
+          ]
+        },
+        "aro4": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 153) * 25.0",
+            "query.life_time * 97.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 153) * 1.5",
+            0
+          ]
+        },
+        "aro5": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 204) * 25.0",
+            "query.life_time * 106.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 204) * 1.5",
+            0
+          ]
+        },
+        "aro6": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 255) * 25.0",
+            "query.life_time * 115.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 255) * 1.5",
+            0
+          ]
+        },
+        "aro7": {
+          "rotation": [
+            0,
+            "math.sin(query.life_time * 120.0 + 306) * 25.0",
+            "query.life_time * 124.0"
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 100.0 + 306) * 1.5",
+            0
+          ]
+        }
+      }
+    },
+    "animation.doscielos.orbita_metal": {
+      "loop": true,
+      "bones": {
+        "giro": {
+          "rotation": [
+            0,
+            "query.life_time * -60.0 - variable.vuelta",
+            0
+          ],
+          "scale": [
+            "1.0 + variable.abre * 0.7",
+            1,
+            "1.0 + variable.abre * 0.7"
+          ]
+        },
+        "pieza1": {
+          "rotation": [
+            "query.life_time * 35.0",
+            "query.life_time * 50.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 0) * 2.0",
+            0
+          ]
+        },
+        "pieza2": {
+          "rotation": [
+            "query.life_time * 43.0",
+            "query.life_time * 44.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 60) * 2.0",
+            0
+          ]
+        },
+        "pieza3": {
+          "rotation": [
+            "query.life_time * 51.0",
+            "query.life_time * 38.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 120) * 2.0",
+            0
+          ]
+        },
+        "pieza4": {
+          "rotation": [
+            "query.life_time * 59.0",
+            "query.life_time * 32.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 180) * 2.0",
+            0
+          ]
+        },
+        "pieza5": {
+          "rotation": [
+            "query.life_time * 67.0",
+            "query.life_time * 26.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 240) * 2.0",
+            0
+          ]
+        },
+        "pieza6": {
+          "rotation": [
+            "query.life_time * 75.0",
+            "query.life_time * 20.0",
+            0
+          ],
+          "position": [
+            0,
+            "math.sin(query.life_time * 80.0 + 300) * 2.0",
+            0
+          ]
+        }
+      }
+    },
+    "animation.doscielos.aro": {
+      "loop": true,
+      "bones": {
+        "aro": {
+          "rotation": [
+            "query.life_time * 260.0",
+            "query.life_time * 140.0",
+            "query.life_time * 720.0"
+          ]
+        }
+      }
+    },
+    "animation.doscielos.chatarra": {
+      "loop": true,
+      "bones": {
+        "bloque": {
+          "rotation": [
+            "query.life_time * 300.0",
+            "query.life_time * 210.0",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

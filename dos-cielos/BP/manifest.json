@@ -1,0 +1,54 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Dos Cielos (comportamiento)",
+    "description": "Parte 1: poderes del Portador y del Forjador",
+    "uuid": "6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a01",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      100
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a02",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a03",
+      "version": [
+        0,
+        1,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a04",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.1.0"
+    }
+  ]
+}

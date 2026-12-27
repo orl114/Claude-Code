@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:orbita_metal",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/metal"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.orbita_metal"
+      },
+      "animations": {
+        "mover": "animation.doscielos.orbita_metal"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ],
+        "initialize": [
+          "variable.abre = 0.0;",
+          "variable.vuelta = 0.0;"
+        ],
+        "pre_animation": [
+          "variable.abre = variable.abre + ((query.property('doscielos:activo') ? 1.0 : 0.0) - variable.abre) * math.min(1.0, query.delta_time * 6.0);",
+          "variable.vuelta = variable.vuelta + variable.abre * query.delta_time * 360.0;"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.metal"
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:chatarra",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/metal"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.chatarra"
+      },
+      "animations": {
+        "mover": "animation.doscielos.chatarra"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.metal"
+      ]
+    }
+  }
+}

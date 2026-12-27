@@ -1,0 +1,18 @@
+{
+  "resource_pack_name": "dos_cielos",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "doscielos:aros_cometa": {
+      "textures": "textures/items/aros_cometa"
+    },
+    "doscielos:estela_cometa": {
+      "textures": "textures/items/estela_cometa"
+    },
+    "doscielos:nucleo_imantado": {
+      "textures": "textures/items/nucleo_imantado"
+    },
+    "doscielos:impulso_magnetico": {
+      "textures": "textures/items/impulso_magnetico"
+    }
+  }
+}
