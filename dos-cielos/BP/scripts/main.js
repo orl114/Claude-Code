@@ -4,7 +4,8 @@ import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
 import { alternarEscena, escenaActiva, retoActivo, usarEnReto } from "./escena.js";
-import { CFG, DIFICULTADES } from "./ajustes.js";
+import { CFG, DIFICULTADES, DURACIONES } from "./ajustes.js";
+import { anotarPoder, conectarPoderes, detenerIncursion, iniciarIncursion, lineaIncursion, saltarADia, usarNucleo } from "./incursion.js";
 
 const NS = "doscielos:";
 
@@ -402,6 +403,7 @@ world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
   if (pos < 0 || enMano(p) !== itemStack.typeId) return;
   const e = estado(p);
   const clave = pos === 1 ? "dash" : p.isSneaking ? "especial" : "ataque";
+  if (clave === "especial" && usarNucleo(p)) { cancelar(p); return; } // el Núcleo tiene prioridad
   if (e.accion) {
     if (e.accion.def === vuelo && clave === "dash") cancelar(p); // tocar otra vez detiene el vuelo
     return;
@@ -475,7 +477,11 @@ function fijar(o, nombre, valor) {
 // ---------- Indicador en pantalla ----------
 function mostrarHud(p) {
   const rol = rolDe(p);
-  if (!rol || !rol.items.includes(enMano(p))) return;
+  const dia = lineaIncursion(p);
+  if (!rol || !rol.items.includes(enMano(p))) {
+    if (dia) p.onScreenDisplay.setActionBar(dia);
+    return;
+  }
   const e = estado(p);
   const parte = (nombre, clave) => {
     const r = restante(p, clave);
@@ -484,7 +490,7 @@ function mostrarHud(p) {
   let txt = [parte("Ataque", "ataque"), parte("Impulso", "dash"), parte("Especial", "especial")].join(" §8| ");
   if (rol === ROLES.portador) txt += ` §8| §bAros ${e.aros}/${CFG.aros.total}`;
   if (ahora < e.cargadoHasta) txt += ` §6Potenciado ${Math.ceil((e.cargadoHasta - ahora) / 20)}s`;
-  p.onScreenDisplay.setActionBar(txt);
+  p.onScreenDisplay.setActionBar(dia ? `${dia}\n${txt}` : txt);
 }
 
 // ---------- Bucle principal ----------
@@ -523,6 +529,7 @@ function asignar(p, clave) {
   e.cd = {};
   e.cargadoHasta = 0;
   p.setDynamicProperty(NS + "rol", clave);
+  anotarPoder(p, clave);
   revisarItems(p);
   if (!clave) { p.sendMessage("Ya no tienes poderes."); return; }
   p.onScreenDisplay.setTitle(ROLES[clave].nombre, { fadeInDuration: 5, stayDuration: 50, fadeOutDuration: 15 });
@@ -558,6 +565,8 @@ function iniciarReto(p, dificultad, modo) {
   alternarEscena(p, { ligera: modo === "ligera", dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
 }
 
+conectarPoderes({ rol: claveRol, asignar, principal: (p) => enMano(p) === rolDe(p)?.items[0] });
+
 system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   const base = { permissionLevel: CommandPermissionLevel.GameDirectors, cheatsRequired: false };
   const ok = { status: CustomCommandStatus.Success };
@@ -588,6 +597,19 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
       { name: NS + "dificultad", type: CustomCommandParamType.Enum },
       { name: NS + "modo", type: CustomCommandParamType.Enum }],
   }, (origen, dificultad, modo) => paraJugador(origen, (p) => iniciarReto(p, dificultad, modo)));
+  reg.registerEnum(NS + "duracion", Object.keys(DURACIONES));
+  reg.registerEnum(NS + "final", ["reto", "animacion"]);
+  reg.registerCommand({
+    ...base, name: NS + "iniciar", description: "Empieza la incursión de 8 días",
+    optionalParameters: [
+      { name: NS + "duracion", type: CustomCommandParamType.Enum }, { name: NS + "dificultad", type: CustomCommandParamType.Enum },
+      { name: NS + "final", type: CustomCommandParamType.Enum }],
+  }, (origen, duracion, dificultad, final) => paraJugador(origen, (p) => iniciarIncursion(p, duracion, dificultad, final)));
+  reg.registerCommand({ ...base, name: NS + "detener", description: "Cancela la incursión" }, (origen) => paraJugador(origen, detenerIncursion));
+  reg.registerCommand({
+    ...base, name: NS + "dia", description: "Salta a un día de la incursión, para probar",
+    mandatoryParameters: [{ name: "numero", type: CustomCommandParamType.Integer }],
+  }, (origen, n) => paraJugador(origen, (p) => saltarADia(p, n)));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Quita tu poder" },
     (origen) => paraJugador(origen, (p) => asignar(p, undefined)));
 });

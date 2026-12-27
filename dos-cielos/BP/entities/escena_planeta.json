@@ -21,6 +21,15 @@
           "default": false,
           "client_sync": true
         },
+        "doscielos:escala": {
+          "type": "float",
+          "range": [
+            0.0,
+            6.0
+          ],
+          "default": 5.0,
+          "client_sync": true
+        },
         "doscielos:alto": {
           "type": "float",
           "range": [

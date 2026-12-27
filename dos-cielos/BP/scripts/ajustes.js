@@ -38,3 +38,24 @@ export const TEXTOS = {
   derrota: "§cLos cielos chocaron",
   derrotaSub: "Nadie llegó al centro a tiempo",
 };
+
+// ---------- Incursión de 8 días ----------
+/** Ticks que dura cada día. normal: 2 h 40 min en total; rapida: 15 min; prueba: unos 4 min. */
+export const DURACIONES = { normal: 24000, rapida: 2250, prueba: 600 };
+export const INCURSION = {
+  gracia: 180, // segundos antes de pasar el poder de alguien que se desconectó
+  maxDistancia: 50, // distancia máxima del Núcleo al primer elegido
+  radioNucleo: 10, // qué tan cerca hay que estar para activarlo
+  ventana: 5, // segundos entre una activación y la otra
+};
+/** Título y subtítulo de cada día. */
+export const AVISOS = [
+  ["§eDía 1", "Hay algo nuevo en el cielo"],
+  ["§eDía 2", "El suelo empezó a temblar"],
+  ["§eDía 3", "El horizonte cambió de color"],
+  ["§6Día 4", "Ya se distinguen sus mares"],
+  ["§6Día 5", "La gravedad empieza a fallar"],
+  ["§6Día 6", "Se puede oír desde aquí"],
+  ["§cDía 7", "La tormenta no se detiene"],
+  ["§cDía 8", "Busquen el Núcleo"],
+];

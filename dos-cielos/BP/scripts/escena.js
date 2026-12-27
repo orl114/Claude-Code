@@ -78,6 +78,7 @@ export function terminarEscena() {
   for (const x of e.entidades) intentar(() => x.remove());
   for (const p of e.publico) if (p.isValid) limpiarJugador(p);
   if (e.fase === "alba" && e.elegido?.isValid) bajarElegido(e);
+  e.alTerminar?.(e.resultado);
 }
 /** Devuelve al elegido al suelo, sin daño por caída. */
 function bajarElegido(e) {
@@ -86,19 +87,20 @@ function bajarElegido(e) {
 }
 
 /** Empieza la escena frente al jugador; si ya hay una, la detiene. */
-export function alternarEscena(p, { ligera = false, roles = undefined, dificultad = "normal" } = {}) {
+export function alternarEscena(p, { ligera = false, roles = undefined, dificultad = "normal", centro = undefined, heraldo = undefined, alTerminar = undefined } = {}) {
   if (escena) { terminarEscena(); p.sendMessage("Se detuvo la escena."); return; }
-  const v = p.getViewDirection();
+  let v = p.getViewDirection();
+  if (centro && Math.hypot(centro.x - p.location.x, centro.z - p.location.z) > 1) v = { x: centro.x - p.location.x, y: 0, z: centro.z - p.location.z };
   const l = Math.hypot(v.x, v.z);
   const f = l < 0.01 ? { x: 0, z: 1 } : { x: v.x / l, z: v.z / l };
-  const base = mas(p.location, f.x * 20, 0, f.z * 20);
+  const base = centro ? { ...centro } : mas(p.location, f.x * 20, 0, f.z * 20);
   const suelo = intentar(() => p.dimension.getTopmostBlock({ x: base.x, z: base.z })?.y);
-  if (suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
+  if (!centro && suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
   escena = {
     dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0, g: 0, presion: 0, parches: [],
     entidades: [], aros: [], corona: [], rocas: [], trozos: [],
-    fase: "subida", autor: p, roles, dificultad,
-    publico: p.dimension.getPlayers({ location: p.location, maxDistance: 48 }),
+    fase: "subida", autor: heraldo ?? p, alTerminar, resultado: undefined, roles, dificultad,
+    publico: p.dimension.getPlayers({ location: centro ?? p.location, maxDistance: centro ? 64 : 48 }),
   };
   escena.planeta = crear("escena_planeta", mas(base, 0, ANCLA, 0));
   if (!escena.planeta) {
@@ -412,6 +414,7 @@ function alba() {
     fadeColor: { red: 1, green: 0.97, blue: 0.82 }, fadeTime: { fadeInTime: 0.25, holdTime: 0.2, fadeOutTime: 1.4 },
   }));
   if (n === A.destello) {
+    escena.resultado = "victoria";
     sonar("doscielos.calma", 1);
     prop(escena.planeta, "oculto", true);
     for (const a of escena.aros) if (!a.roto) prop(a.ent, "tam", 0);
@@ -441,6 +444,7 @@ function derrota() {
     fadeColor: { red: 0.75, green: 0.25, blue: 0.2 }, fadeTime: { fadeInTime: 0.6, holdTime: 0.8, fadeOutTime: 1.5 },
   }));
   if (n === 85) {
+    escena.resultado = "derrota";
     paraTodos((p) => p.onScreenDisplay.setTitle(TEXTOS.derrota, { subtitle: TEXTOS.derrotaSub, fadeInDuration: 5, stayDuration: 60, fadeOutDuration: 15 }));
     terminarEscena();
   }

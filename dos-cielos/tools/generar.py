@@ -10,7 +10,7 @@ import arte
 RAIZ = Path(__file__).resolve().parent.parent
 BP, RP = RAIZ / "BP", RAIZ / "RP"
 NS = "doscielos:"
-VERSION = [0, 8, 0]
+VERSION = [0, 9, 0]
 MOTOR = [1, 21, 100]
 U = dict(bp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a01", datos="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a02",
          script="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a03", rp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a04",
@@ -93,9 +93,10 @@ entidad("escena_aro", {"cargado": booleano, "gira": booleano, "inestable": boole
 entidad("escena_roca")
 entidad("escena_fragmento")
 entidad("escena_meteoro")
+entidad("nucleo")
 entidad("escena_alba", {"tam": {"type": "float", "range": [0.0, 6.0], "default": 0.0, "client_sync": True}})
 entidad("escena_soporte")
-entidad("escena_planeta", {"lejos": booleano, "oculto": booleano, "agrietado": booleano,
+entidad("escena_planeta", {"lejos": booleano, "oculto": booleano, "agrietado": booleano, "escala": {"type": "float", "range": [0.0, 6.0], "default": 5.0, "client_sync": True},
                            "alto": {"type": "float", "range": [0.0, 400.0], "default": 126.0, "client_sync": True}})
 
 # ---------- Modelos ----------
@@ -226,8 +227,14 @@ for j in range(LOS):
     al = 2 * RADIO * math.tan(paso / 2) * 1.012
     for i in range(LOS):
         beta = -ANG + (i + .5) * paso
+        if math.acos(math.cos(alfa) * math.cos(beta)) > .63:
+            continue  # sin esquinas: el borde redondo lo cierra el anillo de abajo
         losetas.append(cubo_caras([-an / 2, RADIO - al / 2, -RADIO], [an, al, 0.5], {"north": [i * 32, j * 32, 32, 32]}, [0, RADIO, 0],
                                   [round(90 - math.degrees(alfa), 3), 0, round(-math.degrees(beta), 3)]))
+for k in range(72):
+    alto, ancho = 2 * RADIO * math.tan(.046), 2 * RADIO * math.sin(.68) * math.tan(math.pi / 72) * 1.02
+    losetas.append(cubo_caras([-ancho / 2, RADIO - alto / 2, -RADIO - 3], [ancho, alto, 0.5], {"north": [2, 2, 24, 24]}, [0, RADIO, 0],
+                              [round(90 - math.degrees(.6375), 3), k * 5, 0]))
 luna = []
 for k in range(18):  # astillas de cristal gigantes que cuelgan entre los dos mundos
     alto, r, v = random.choice([26, 40, 60]), random.uniform(190, 400), (k % 8) * 128
@@ -237,6 +244,18 @@ for k in range(18):  # astillas de cristal gigantes que cuelgan entre los dos mu
 geometria("escena_planeta", [{"name": "raiz", "pivot": O}, {"name": "cuerpo", "parent": "raiz", "pivot": O},
     {"name": "esfera", "parent": "cuerpo", "pivot": O, "cubes": losetas}, {"name": "luna", "parent": "cuerpo", "pivot": O, "cubes": luna}],
     tam=(1024, 1152), caja=(420, 420, [0, 100, 0]))
+
+# Núcleo: corazón de cristal coral, seis astillas que orbitan y dos medios hexágonos rotos
+VIOL = {"*": [16, 0, 16, 16]}
+CORAL = {"*": [0, 0, 16, 16]}
+corazon = [cubo_caras([-9, 19, -9], [18, 18, 18], CORAL, [0, 28, 0], r) for r in ([45, 0, 35], [0, 45, 45], [30, 20, 0])] + [
+    cubo_caras([-4, 8, -4], [8, 40, 8], VIOL, [0, 28, 0], [0, 45, 0])]
+astillas = [cubo_caras([-2.5, 22 + (k % 3) * 5, -27], [5, 14, 5], VIOL if k % 2 else CORAL, [0, 28, 0], [0, 60 * k, 0]) for k in range(6)]
+rotos = lambda r, n, z: [cubo_caras([-r / 2, 28 + r * math.cos(math.pi / 6) - 2, -2], [r, 4, 4], z, [0, 28, 0], [0, 0, 60 * k]) for k in range(n)]
+geometria("nucleo", [{"name": "raiz", "pivot": O}, {"name": "corazon", "parent": "raiz", "pivot": [0, 28, 0], "cubes": corazon},
+    {"name": "astillas", "parent": "raiz", "pivot": [0, 28, 0], "cubes": astillas},
+    {"name": "medio1", "parent": "raiz", "pivot": [0, 28, 0], "cubes": rotos(34, 4, CORAL)}, {"name": "medio2", "parent": "raiz", "pivot": [0, 28, 0], "cubes": rotos(44, 3, VIOL)}],
+    tam=32, caja=(8, 8, [0, 2, 0]))
 
 # Halo del Heraldo: sol naciente de rayos escalonados y un aro de doce lados
 sol = []
@@ -273,6 +292,11 @@ escribir(RP / "animations/doscielos.animation.json", {"format_version": "1.8.0",
     **animacion("escena_fragmento", {"bloque": {"rotation": ["query.life_time * 190.0", "query.life_time * 130.0", "query.life_time * 80.0"], "scale": 1.6}}),
     **animacion("escena_alba", {"raiz": {"scale": "variable.tam * (1.0 + math.sin(query.life_time * 260.0) * 0.05)"}, "sol": {"rotation": [0, 0, "query.life_time * 14.0"]},
                                "aro": {"rotation": [0, 0, "query.life_time * -30.0"]}, "giro": {"rotation": [0, 0, "query.life_time * 45.0"]}}),
+    **animacion("nucleo", {"raiz": {"position": [0, "math.sin(query.life_time * 70.0) * 3.0", 0]},
+                           "corazon": {"rotation": [0, "query.life_time * 40.0", 0], "scale": "1.0 + math.sin(query.life_time * 220.0) * 0.07"},
+                           "astillas": {"rotation": [0, "query.life_time * -75.0", 0]},
+                           "medio1": {"rotation": ["query.life_time * 50.0", "query.life_time * 35.0", 0]},
+                           "medio2": {"rotation": ["query.life_time * -30.0", 0, "query.life_time * 45.0"]}}),
     **animacion("escena_meteoro", {"bloque": {"rotation": ["query.life_time * 170.0", "query.life_time * 110.0", 0], "scale": 1.7}}),
     **animacion("escena_planeta", {"raiz": {"position": [0, "variable.alto * 16.0", 0]}, "cuerpo": {"scale": "variable.tam"}, "esfera": {"rotation": [0, "query.life_time * 0.35", 0]},
                                    "luna": {"rotation": [0, "query.life_time * -1.2", 0]}}),
@@ -331,11 +355,12 @@ cliente("escena_fragmento", "metal", {"default": "cristal_gigante"}, "entity_emi
 cliente("escena_alba", "metal", {"default": "alba"}, "entity_emissive", guion={
     "initialize": ["variable.tam = 0.0;"],
     "pre_animation": [f"variable.tam = variable.tam + (query.property('{NS}tam') - variable.tam) * math.min(1.0, query.delta_time * 5.0);"]})
+cliente("nucleo", "metal", {"default": "nucleo"}, "entity_emissive")
 cliente("escena_roca", "metal", {"default": "roca"}, "entity")
 cliente("escena_soporte", "metal", {"default": "metal_gigante"}, "entity")
 cliente("escena_planeta", "planeta", {"default": "planeta", "roto": "planeta_roto"}, "entity_emissive", guion={
-    "initialize": ["variable.tam = 5.0;", "variable.alto = 126.0;"],
-    "pre_animation": [f"variable.tam = variable.tam + ((query.property('{NS}oculto') ? 0.0 : (query.property('{NS}lejos') ? 3.0 : 5.0)) - variable.tam)"
+    "initialize": [f"variable.tam = query.property('{NS}escala');", "variable.alto = 126.0;"],
+    "pre_animation": [f"variable.tam = variable.tam + ((query.property('{NS}oculto') ? 0.0 : (query.property('{NS}lejos') ? 3.0 : query.property('{NS}escala'))) - variable.tam)"
                       f" * math.min(1.0, query.delta_time * (query.property('{NS}oculto') ? 12.0 : 0.7));",
                       f"variable.alto = variable.alto + (query.property('{NS}alto') - variable.alto) * math.min(1.0, query.delta_time * 8.0);"]})
 cliente("orbita_metal", "metal", {"default": "metal"}, "entity", True)
@@ -387,6 +412,7 @@ nube("aurora_turquesa", ["#0040E0D0", "#5040E0D0", "#0040E0D0"], [1.6, 4.5], (2.
 nube("aurora_violeta", ["#007A6EF0", "#507A6EF0", "#007A6EF0"], [1.6, 4.5], (2.0, 3.5), 3, 2.5, 0.4)
 nube("polvo", ["#00B49A7A", "#80B49A7A", "#00B49A7A"], [0.5, 0.5], (1.5, 2.5), 4, 1.5, 1.2)
 nube("luz_alba", ["#00FFE9A0", "#60FFE27A", "#00FFC040"], [3.2, 3.2], (0.7, 1.3), 2, 1.2, 0, 0.8)
+nube("haz", ["#90FFE0D0", "#90FF6A5C", "#00A03CFF"], [0.9, 1.8], (0.5, 0.8), 1, 0.1, 0, 0.1)
 nube("alarma", ["#FFFFE0D0", "#FFFF5A48", "#00FF3030"], [0.28, 0.28], (0.4, 0.8), 6, 4, 0, 1.5)
 nube("lluvia_cristal", ["#FFC8FFF5", "#FF6EF0E2", "#007A6EF0"], [0.12, 0.2], (3.0, 4.5), 3, 2, -4)
 
@@ -451,6 +477,11 @@ for n, (u, v, w, h) in enumerate([(0, 0, 8, 32), (8, 0, 24, 8)]):
     col, alfa = arte.faceta(*lz.medida(w, h), "alba", 60 + n)
     lz.poner(u, v, w, h, col, alfa * .3)
 guardar(lz.imagen(), ENT / "alba.png")
+lz = arte.Lienzo(32, 4)
+for u, tono in ((0, "coral"), (16, "violeta")):
+    col, alfa = arte.faceta(64, 64, tono, 80 + u)
+    lz.poner(u, 0, 16, 16, col, alfa * .5)
+guardar(lz.imagen(), ENT / "nucleo.png")
 # Rocas y meteoros usan recortes del propio planeta
 sano, partido = Image.open(ENT / "planeta.png"), Image.open(ENT / "planeta_roto.png")
 guardar(sano.crop((300, 150, 556, 406)), ENT / "roca.png")
@@ -459,7 +490,8 @@ met[..., :3] = met[..., :3] * (np.where(met[..., 3:] < 60, 1, .5))
 guardar(Image.fromarray(np.clip(met, 0, 255).astype(np.uint8), "RGBA"), ENT / "meteoro.png")
 
 # Nieblas: rojiza durante el choque (también funde las orillas del planeta) y dorada al amanecer
-for nombre, color, inicio in (("choque", "#B0506A", 0.5), ("amanecer", "#FFD27A", 0.55)):
+for nombre, color, inicio in (("choque", "#B0506A", 0.5), ("amanecer", "#FFD27A", 0.55),
+                              ("cielo1", "#C9A6B4", 0.8), ("cielo2", "#C07A8C", 0.65), ("cielo3", "#B0506A", 0.5)):
     escribir(RP / f"fogs/{nombre}.fog.json", {"format_version": "1.16.100", "minecraft:fog_settings": {
         "description": {"identifier": NS + nombre},
         "distance": {"air": {"fog_start": inicio, "fog_end": 1.0, "fog_color": color, "render_distance_type": "render"}}}})

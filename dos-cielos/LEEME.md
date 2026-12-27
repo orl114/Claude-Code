@@ -5,6 +5,7 @@
 | Quiero cambiar | Archivo | Programa |
 |---|---|---|
 | Daño, esperas, dificultad, textos, segundo del resplandor | `BP/scripts/ajustes.js` | VS Code o Bloc de notas |
+| Días, Núcleo y planeta en el cielo | `BP/scripts/incursion.js` | VS Code |
 | Poderes | `BP/scripts/main.js` | VS Code |
 | Escena, cámaras y final | `BP/scripts/escena.js` | VS Code |
 | Reglas del reto | `BP/scripts/reto.js` | VS Code |
@@ -36,6 +37,8 @@ Ese programa vuelve a crear los modelos, texturas y JSON, y **borra lo que hayas
 
 ## Comandos
 
+- `/doscielos:iniciar [normal|rapida|prueba] [facil|normal|dificil] [reto|animacion]`: incursión de 8 días
+- `/doscielos:dia <1 a 8>` para saltar de día y `/doscielos:detener` para cancelarla
 - `/doscielos:poder portador` o `forjador`, `/doscielos:sortear`, `/doscielos:quitar`
 - `/doscielos:escena [completa|ligera]`
 - `/doscielos:reto [facil|normal|dificil] [completa|ligera]`
