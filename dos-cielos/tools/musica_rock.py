@@ -70,17 +70,17 @@ def coro(m, d):
     return s / 4
 
 
-# (tresillo, nota, duración). Riff propio de dos compases, en re menor con quinta rebajada
-RIFF_A = [(0, 50, 2), (2, 50, 1), (3, 53, 2), (5, 52, 1), (6, 45, 3), (9, 48, 2), (11, 49, 1)]
-RIFF_B = [(0, 50, 2), (2, 56, 1), (3, 55, 3), (6, 53, 2), (8, 50, 1), (9, 46, 3)]
-# Desde el golpe: raíz por compás; el final pasa a re mayor
-ACORDES = [(38, (0, 12)), (34, (0, 12)), (41, (0,)), (36, (0, 12)), (34, (0, 12))]
-CORO = [(9, 81, 1.5), (10.5, 84, .75), (11.25, 82, .75), (12, 77, 2.25), (14.25, 79, .75), (15, 81, 1.5), (16.5, 86, 1.5), (18, 84, 1.5), (19.5, 79, 1.5),
-        (21, 82, 1.5), (22.5, 81, .75), (23.25, 79, .75), (24, 78, 3.4), (24, 81, 3.4), (24, 86, 3.4)]
+# (tresillo, nota, duración). Riff propio en sol menor: salta a la quinta, baja por semitonos y la segunda frase abre a fa mayor
+RIFF_A = [(0, 43, 3), (3, 50, 1), (4, 49, 1), (5, 48, 1), (6, 43, 2), (8, 46, 1), (9, 51, 2), (11, 50, 1)]
+RIFF_B = [(0, 43, 3), (3, 48, 1), (4, 50, 2), (6, 55, 2), (8, 51, 1), (9, 41, 3), (9, 48, 3), (9, 57, 3)]
+# Desde el golpe: raíz por compás; termina en fa mayor
+ACORDES = [(43, (0, 12)), (39, (0, 12)), (34, (0, 12)), (41, (0, 12)), (36, (0, 12))]
+CORO = [(9, 86, 1.5), (10.5, 82, .75), (11.25, 84, .75), (12, 79, 2.25), (14.25, 82, .75), (15, 86, 2.25), (17.25, 89, .75), (18, 84, 1.5), (19.5, 81, 1.5),
+        (21, 79, 1.5), (22.5, 82, .75), (23.25, 79, .75), (24, 77, 3.4), (24, 81, 3.4), (24, 84, 3.4)]
 
 
 def componer():
-    bajo, gi, gd, bat, sala, voz = (np.zeros(N) for _ in range(6))
+    bajo, gi, gd, bat, sala, voz, limpia = (np.zeros(N) for _ in range(7))
     B, P, K = bombo(), palmas(), caja()
     # Antes del amanecer: pisada y palma, con espacio
     for c in range(3):
@@ -93,8 +93,8 @@ def componer():
             t = t0 + x * X
             if t >= 8.4: continue
             d = min(d * X, 8.5 - t)
-            if c > 0 or x in (0, 6, 9): poner(bajo, t, cuerda(m - 12, d, .25), .9)
-            if c == 1 and x >= 6: poner(gi, t, cuerda(m, d, .3, .992), .22)  # asoma apagada
+            if m < 57: poner(bajo, t, cuerda(m - 12 if m > 45 else m, d, .25), .9 if c else .5)
+            if c < 2: poner(limpia, t, cuerda(m + 12, d, .45, .997), .8 + .2 * c)  # guitarra casi limpia desde el inicio
             if c == 2: poner(gi, t, cuerda(m, d, .8), .9); poner(gd, t, cuerda(m, d, .7), .9)
     sube = np.arange(int(1.6 * SR)) / SR
     poner(sala, 6.9, filtro(rng.normal(size=len(sube)), 2500, "high") * (sube / 1.6) ** 3, .35)
@@ -110,20 +110,21 @@ def componer():
                 poner(gi, t0 + x * X, cuerda(raiz + 12 + o, d * X, .9), .5); poner(gd, t0 + x * X + .012, cuerda(raiz + 12 + o, d * X, .75), .5)
             poner(bajo, t0 + x * X, cuerda(raiz, d * X, .4), 1)
         for x, m, d in (RIFF_A if c % 2 == 0 else RIFF_B):  # el riff sigue una octava arriba
-            poner(gi if x % 2 else gd, t0 + x * X, cuerda(m + 12 if c != 2 else m + 15, d * X, 1), .28)
+            poner(gi if x % 2 else gd, t0 + x * X, cuerda(m + 12, d * X, 1), .28)
     for x in range(6, 12): poner(bat, 21 + x * X, K, .35 + (x - 6) * .1)
-    for o in (0, 7, 12, 16, 19): poner(gi, 24, cuerda(50 + o, 4, .9, .9985), .55); poner(gd, 24.012, cuerda(50 + o, 4, .8, .9985), .55)
-    poner(bajo, 24, cuerda(38, 4, .4, .999), 1); poner(bat, 24, B, 1.1); poner(bat, 24, plato(4, 1), .7); poner(sala, 24, K, .6)
+    for o in (0, 7, 12, 16, 19): poner(gi, 24, cuerda(53 + o, 4, .9, .9985), .55); poner(gd, 24.012, cuerda(53 + o, 4, .8, .9985), .55)
+    poner(bajo, 24, cuerda(41, 4, .4, .999), 1); poner(bat, 24, B, 1.1); poner(bat, 24, plato(4, 1), .7); poner(sala, 24, K, .6)
     for t, m, d in CORO: poner(voz, t, coro(m, d + .12), 1.0); poner(voz, t, coro(m - 12, d + .12), .45)
     # Mezcla
     bajo = np.tanh(filtro(bajo, 700, "low") * 1.8) * .85 + ampli(bajo, 3) * .12
     gi, gd = ampli(gi, 9), ampli(gd, 7)
-    seco = np.stack([bajo + gi * .38 + gd * .09 + bat * .95, bajo + gd * .38 + gi * .09 + bat * .95])
+    limpia = filtro(np.tanh(limpia * 1.6), [140, 3200], "band")
+    seco = limpia * .34 + np.stack([bajo + gi * .38 + gd * .09 + bat * .95, bajo + gd * .38 + gi * .09 + bat * .95])
     voz = filtro(voz, 350, "high")
     t = np.arange(int(2.2 * SR)) / SR; out = np.zeros_like(seco)
     for c in range(2):
         ir = filtro(rng.normal(size=len(t)), [250, 5500], "band") * np.exp(-t * 3); ir /= np.sqrt((ir ** 2).sum())
-        envio = voz * .55 + sala * .5 + bat * .06 + (gi, gd)[c] * .05
+        envio = voz * .55 + sala * .5 + limpia * .18 + bat * .06 + (gi, gd)[c] * .05
         out[c] = seco[c] + voz * .30 + fftconvolve(envio, ir)[:N] * .5
     g = np.ones(N); a, b = int(8.5 * SR), int(GOLPE * SR); g[a:b] = np.maximum(.02, np.exp(-np.arange(b - a) / SR * 14)); out *= g  # silencio
     g[:] = 1; g[:b] = .8; out *= g
