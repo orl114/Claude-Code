@@ -41,12 +41,13 @@ def unir(a, b, m):
     return a * (1 - m[..., None]) + np.array(b) * m[..., None]
 
 
-def planeta(ancho=1024, alto=512, roto=False):
-    """Mapa equirectangular: selvas de musgo, desiertos ocres, mares de vidrio y grietas coral con luz propia."""
-    lon = (np.arange(ancho) + .5) / ancho * 2 * np.pi
-    lat = np.pi / 2 - (np.arange(alto) + .5) / alto * np.pi
-    lon, lat = np.meshgrid(lon, lat)
-    d = np.stack([np.cos(lat) * np.sin(lon), np.sin(lat), np.cos(lat) * np.cos(lon)], -1)
+def planeta(lado=1024, angulo=.68, roto=False):
+    """Casquete de una esfera enorme, mirado desde abajo: selvas de musgo, desiertos ocres, mares de vidrio y grietas con luz propia."""
+    e = (np.arange(lado) + .5) / lado * 2 - 1
+    be, al = np.meshgrid(e * angulo, -e * angulo)
+    d = np.stack([np.cos(al) * np.sin(be), -np.cos(al) * np.cos(be), -np.sin(al)], -1)
+    v0, dir3 = np.hypot(al, be) / angulo, d
+    d = d * 3.7  # más detalle por ángulo: el planeta es inmenso
     p = d * 2.2 + 10
     curva = np.stack([fbm(p + 3, 50, 3), fbm(p + 9, 60, 3), fbm(p + 15, 70, 3)], -1) - .5
     h = fbm(p + curva * 1.6, 1, 7)
@@ -57,22 +58,21 @@ def planeta(ancho=1024, alto=512, roto=False):
     m = np.clip((humedad - .44) * 9, 0, 1)
     c = seco * (1 - m[..., None]) + verde * m[..., None]
     # Cráteres
-    for _ in range(46):
-        v = rng.normal(size=3); v /= np.linalg.norm(v)
-        r = rng.uniform(.03, .13)
-        q = np.arccos(np.clip(d @ v, -1, 1)) / r
+    for _ in range(70):
+        v = dir3[rng.integers(lado), rng.integers(lado)]
+        r = rng.uniform(.012, .06)
+        q = np.linalg.norm(dir3 - v, axis=-1) / r
         borde = np.exp(-((q - 1) / .14) ** 2)
         h = h + borde * .06 - np.where(q < 1, (1 - q ** 2) * .07, 0)
         c = unir(c, (44, 40, 44), np.where(q < .92, .35 * (1 - q * .5), 0))
         c = unir(c, (226, 204, 176), borde * .4)
     # Relieve iluminado
-    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / np.maximum(.25, np.cos(lat))
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1))
     gy = np.gradient(h, axis=0)
     luz = np.clip(1 - (gx * .8 + gy * 1.4) * 17, .5, 1.45)
     c = c * luz[..., None]
-    c = unir(c, (222, 214, 226), np.clip((np.abs(np.sin(lat)) - .95) * 16 + (h - .5) * 2, 0, .7))
     # Nubes finas en espiral
-    nubes = fbm(d * np.array([2.4, 6.5, 2.4]) + 40 + curva * 3, 90, 5)
+    nubes = fbm(d * np.array([1.6, 4.2, 3.4]) + 40 + curva * 3, 90, 5)
     c = unir(c, (236, 206, 214), np.clip((nubes - .57) * 5, 0, .55))
     # Grietas
     cresta = 1 - np.abs(fbm(d * 4.2 + 60 + curva * 2.2, 120, 4) - .5) * 2
@@ -83,6 +83,7 @@ def planeta(ancho=1024, alto=512, roto=False):
     halo = np.clip((cresta - corte + .05) / .05, 0, 1) * (.55 if roto else .15)
     c = unir(c, (150, 44, 52), halo)
     c = c * (1 - brasa[..., None]) + rampa(brasa, [(0, (224, 70, 60)), (.6, (255, 138, 98)), (1, (255, 226, 178))]) * brasa[..., None]
+    c = unir(c, (176, 80, 106), np.clip((v0 - .62) * 2.6, 0, .85))  # la atmósfera difumina la orilla
     alfa = np.clip(105 * (1 - brasa) - halo * 40, 2, 255)  # alfa bajo = más luz propia
     return Image.fromarray(np.dstack([np.clip(c, 0, 255), alfa]).astype(np.uint8), "RGBA")
 
@@ -134,6 +135,7 @@ def faceta(ancho, alto, tono, semilla=0):
     g = np.random.default_rng(semilla + 900)
     pal = {"turquesa": [(0, (12, 74, 104)), (.45, (34, 176, 188)), (.8, (120, 240, 226)), (1, (236, 255, 252))],
            "violeta": [(0, (40, 28, 104)), (.45, (104, 92, 220)), (.8, (172, 164, 255)), (1, (244, 240, 255))],
+           "alba": [(0, (255, 176, 40)), (.45, (255, 214, 92)), (.8, (255, 242, 176)), (1, (255, 255, 240))],
            "dorado": [(0, (142, 62, 18)), (.45, (240, 156, 44)), (.8, (255, 218, 122)), (1, (255, 252, 226))]}[tono]
     y, x = np.mgrid[0:alto, 0:ancho].astype(float)
     n = max(4, ancho * alto // 170)

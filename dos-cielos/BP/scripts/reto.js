@@ -1,4 +1,4 @@
-// Dos Cielos - Reto: sostener la flor mientras el planeta empuja. Se puede ganar o perder.
+// Dos Cielos - Reto: sostener la flor. Siempre termina cediendo; aguantar hasta el 100% da más tiempo al elegido.
 import { system } from "@minecraft/server";
 
 /** segundos: tiempo mínimo de carga; ritmo: frecuencia de problemas; mecha: ticks para salvar un aro. */
@@ -7,7 +7,7 @@ export const DIFICULTADES = {
   normal: { segundos: 65, ritmo: 1, mecha: 130 },
   dificil: { segundos: 85, ritmo: 1.4, mecha: 95 },
 };
-const ROTOS_PARA_PERDER = 4;
+const ROTOS_PARA_CEDER = 4;
 const MAX_PARCHES = 2;
 const RADIO_ZONA = 26;
 const VUELO_METEORO = 80;
@@ -43,7 +43,7 @@ export function crearReto(escena, h, roles, dificultad) {
     const i = azar(escena.aros.map((a, k) => k).filter((k) => !escena.aros[k].roto));
     if (i === undefined) return;
     const g = Math.random() * Math.PI * 2;
-    const desde = h.mas(escena.centro, Math.cos(g) * 42, h.alto + 22, Math.sin(g) * 42);
+    const desde = h.mas(escena.centro, Math.cos(g) * 36, h.alto + 10, Math.sin(g) * 36);
     r.meteoros.push({ ent: h.crear("escena_meteoro", desde), desde, pos: desde, aro: i, t: 0 });
     h.sonar("mob.ghast.fireball", 0.5, 0.8);
   }
@@ -67,7 +67,7 @@ export function crearReto(escena, h, roles, dificultad) {
     const ojo = h.mas(p.location, 0, 1.2, 0);
     if (especial) {
       if (!puede(p, "forjador") || escena.parches.length >= MAX_PARCHES) return false;
-      const o = mirado(p, huecos().map((i) => ({ i, pos: h.petalo(i, 0) })));
+      const o = mirado(p, huecos().map((i) => ({ i, pos: h.petalo(i) })));
       if (!o) return false;
       r.usos.set(p.id, escena.g);
       escena.parches.push({ aro: o.i, desde: escena.g });
@@ -104,7 +104,7 @@ export function crearReto(escena, h, roles, dificultad) {
         if (m.t > 30) { h.quitar(m.ent); return false; }
       } else {
         const n = m.t / VUELO_METEORO;
-        m.pos = h.mezcla(m.desde, h.petalo(m.aro, 0), n * n);
+        m.pos = h.mezcla(m.desde, h.petalo(m.aro), n * n);
         if (n >= 1) {
           const a = escena.aros[m.aro];
           h.particula("minecraft:huge_explosion_emitter", m.pos);
@@ -147,7 +147,7 @@ export function crearReto(escena, h, roles, dificultad) {
     const n = Math.round(r.carga / 10);
     const rotos = huecos().length;
     const barra = `§b${"█".repeat(n)}§8${"█".repeat(10 - n)}`;
-    let txt = `${barra} §f${Math.floor(r.carga)}% §8| ${rotos >= 2 ? "§c" : "§a"}Rotos ${rotos}/${ROTOS_PARA_PERDER}`;
+    let txt = `${barra} §f${Math.floor(r.carga)}% §8| ${rotos >= 2 ? "§c" : "§a"}Rotos ${rotos}/${ROTOS_PARA_CEDER}`;
     if (motivo) txt += `\n§e${motivo}`;
     else for (const p of jugadores()) {
       const tareas = [];
@@ -159,10 +159,10 @@ export function crearReto(escena, h, roles, dificultad) {
     if (motivo) h.paraTodos((p) => p.onScreenDisplay.setActionBar(txt));
   }
 
-  /** Avanza un tick. Devuelve "ganar", "perder" o undefined. */
+  /** Avanza un tick. Devuelve true cuando la flor cede. */
   r.tick = () => {
     const js = jugadores();
-    if (js.length === 0) return "perder";
+    if (js.length === 0) return true;
     r.tiempo++;
     const solo = enSolitario() ? 1.5 : 1;
     const prisa = d.ritmo * (1 + r.carga / 130); // aprieta conforme avanza
@@ -193,27 +193,26 @@ export function crearReto(escena, h, roles, dificultad) {
     r.carga = Math.min(100, Math.max(0, r.carga));
     if (r.tiempo % 4 === 0) hud(motivo);
 
-    if (huecos().length >= ROTOS_PARA_PERDER) return "perder";
-    if (r.carga >= 100) return "ganar";
-    return undefined;
+    return huecos().length >= ROTOS_PARA_CEDER || r.carga >= 100;
   };
 
   r.empezar = () => {
     r.fase = "sostener";
-    h.paraTodos((p) => p.onScreenDisplay.setTitle("§b¡Sostengan la flor!", { subtitle: "Lleven la carga al 100%", fadeInDuration: 4, stayDuration: 40, fadeOutDuration: 8 }));
+    h.paraTodos((p) => p.onScreenDisplay.setTitle("§b¡Sostengan la flor!", { subtitle: "Aguanten todo lo que puedan", fadeInDuration: 4, stayDuration: 40, fadeOutDuration: 8 }));
   };
   r.cerrar = () => {
     r.fase = "fin";
     for (const m of r.meteoros) h.quitar(m.ent);
     r.meteoros = [];
-    for (const a of enteros()) firme(a);
+    for (const a of enteros()) a.mecha = undefined;
   };
   r.explicar = () => {
     for (const p of jugadores()) {
       const lineas = ["§b— Reto: Dos Cielos —§r", "Mantén tu ítem principal en la mano y quédate cerca de la flor."];
       if (puede(p, "portador")) lineas.push("§bAro parpadeando:§r apúntale y usa tu ítem para salvarlo.");
       if (puede(p, "forjador")) lineas.push("§6Meteoro:§r apúntale y usa tu ítem para desviarlo.", `§6Hueco:§r agáchate, apúntale y usa tu ítem para taparlo (máximo ${MAX_PARCHES}).`);
-      lineas.push("§c¡Agáchate!§r cuando avise el pulso de gravedad.", `Pierden si hay ${ROTOS_PARA_PERDER} huecos abiertos.`);
+      lineas.push("§c¡Agáchate!§r cuando avise el pulso de gravedad.", `La flor cede con ${ROTOS_PARA_CEDER} huecos. Si llegan al 100%, ganan 10 segundos extra.`,
+        "§eCuando ceda, el alba elegirá a alguien: tiene que correr al centro.");
       system.run(() => h.intentar(() => p.sendMessage(lineas.join("\n"))));
     }
   };

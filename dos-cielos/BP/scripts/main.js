@@ -558,7 +558,13 @@ function iniciarReto(p, dificultad, ligera) {
   if (!escenaActiva()) {
     const presentes = new Set(cerca.map(claveRol).filter(Boolean));
     if (cerca.length === 1) { if (!claveRol(p)) asignar(p, "portador"); }
-    else if (presentes.size < 2 || cerca.some((q) => !claveRol(q))) sortear(cerca);
+    else if (cerca.length === 2) { if (presentes.size < 2) sortear(cerca); }
+    else if (presentes.size < 2 || cerca.every(claveRol)) {
+      // Con tres o más, dos reciben poder y los demás quedan libres para que el alba elija
+      const orden = cerca.map((q) => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      sortear(orden.slice(0, 2));
+      for (const q of orden.slice(2)) if (claveRol(q)) asignar(q, undefined);
+    }
   }
   alternarEscena(p, { ligera, dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
 }
@@ -588,7 +594,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera" })));
   reg.registerEnum(NS + "dificultad", Object.keys(DIFICULTADES));
   reg.registerCommand({
-    ...base, name: NS + "reto", description: "Juega el choque: se puede ganar o perder; repite el comando para detenerlo",
+    ...base, name: NS + "reto", description: "Juega el choque de los dos cielos; repite el comando para detenerlo",
     optionalParameters: [
       { name: NS + "dificultad", type: CustomCommandParamType.Enum },
       { name: NS + "modo", type: CustomCommandParamType.Enum }],

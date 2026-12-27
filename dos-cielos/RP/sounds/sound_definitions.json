@@ -1,0 +1,17 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "doscielos.alba": {
+      "category": "ui",
+      "min_distance": 1000.0,
+      "max_distance": 2000.0,
+      "sounds": [
+        {
+          "name": "sounds/doscielos/alba",
+          "stream": true,
+          "volume": 1.0
+        }
+      ]
+    }
+  }
+}
