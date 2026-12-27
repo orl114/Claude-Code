@@ -7,8 +7,8 @@
         "default": "entity_emissive"
       },
       "textures": {
-        "default": "textures/entity/cristal",
-        "cargado": "textures/entity/cristal_cargado"
+        "default": "textures/entity/cristal_gigante",
+        "cargado": "textures/entity/cristal_gigante_dorado"
       },
       "geometry": {
         "default": "geometry.doscielos.escena_aro"

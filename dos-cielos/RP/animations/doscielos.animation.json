@@ -240,16 +240,36 @@
         }
       }
     },
+    "animation.doscielos.escena_meteoro": {
+      "loop": true,
+      "bones": {
+        "bloque": {
+          "rotation": [
+            "query.life_time * 170.0",
+            "query.life_time * 110.0",
+            0
+          ],
+          "scale": 1.7
+        }
+      }
+    },
     "animation.doscielos.escena_planeta": {
       "loop": true,
       "bones": {
         "raiz": {
+          "position": [
+            0,
+            "variable.alto * 16.0",
+            0
+          ]
+        },
+        "cuerpo": {
           "scale": "variable.tam"
         },
         "esfera": {
           "rotation": [
             0,
-            "query.life_time * 4.0",
+            "query.life_time * 2.0",
             0
           ]
         },

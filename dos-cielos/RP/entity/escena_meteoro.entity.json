@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:escena_meteoro",
+      "materials": {
+        "default": "entity_emissive"
+      },
+      "textures": {
+        "default": "textures/entity/meteoro"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.escena_meteoro"
+      },
+      "animations": {
+        "mover": "animation.doscielos.escena_meteoro"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.metal"
+      ]
+    }
+  }
+}

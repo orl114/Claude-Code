@@ -7,7 +7,7 @@
         "default": "entity"
       },
       "textures": {
-        "default": "textures/entity/metal"
+        "default": "textures/entity/metal_gigante"
       },
       "geometry": {
         "default": "geometry.doscielos.escena_soporte"

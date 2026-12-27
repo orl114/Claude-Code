@@ -1,5 +1,6 @@
 // Dos Cielos - Escena final: los aros se elevan, crecen y se abren como una flor que frena al planeta
 import { world, system, EasingType } from "@minecraft/server";
+import { crearReto } from "./reto.js";
 
 const NS = "doscielos:";
 // Momentos de la escena, en ticks (20 = 1 segundo)
@@ -12,7 +13,8 @@ const GOLPES = [[0.3, 0.6], [0.6, 1.4], [0.88, 2.4]]; // [avance de la subida, t
 const AROS = 7, PIEZAS = 14, ROCAS = 10;
 const TAM = 2.4; // escala final de cada aro
 const PASO = 3.5 * TAM * Math.sqrt(3); // distancia entre centros para que los hexágonos encajen
-const ALTO_FLOR = 26, PLANETA_LEJOS = 88, PLANETA_CHOQUE = 59;
+const ALTO_FLOR = 26, PLANETA_LEJOS = 150, PLANETA_CHOQUE = 93; // el planeta mide 120 bloques de ancho
+const ANCLA = 24; // la entidad se queda cerca y el modelo se dibuja más arriba, para que no se oculte por distancia
 /** @type {any} */
 let escena;
 
@@ -74,8 +76,8 @@ export function terminarEscena() {
 }
 
 /** Empieza la escena frente al jugador; si ya hay una, la detiene. */
-export function alternarEscena(p, ligera = false) {
-  if (escena) { terminarEscena(); p.sendMessage("Escena detenida."); return; }
+export function alternarEscena(p, { ligera = false, roles = undefined, dificultad = "normal" } = {}) {
+  if (escena) { terminarEscena(); p.sendMessage("Se detuvo la escena."); return; }
   const v = p.getViewDirection();
   const l = Math.hypot(v.x, v.z);
   const f = l < 0.01 ? { x: 0, z: 1 } : { x: v.x / l, z: v.z / l };
@@ -83,11 +85,11 @@ export function alternarEscena(p, ligera = false) {
   const suelo = intentar(() => p.dimension.getTopmostBlock({ x: base.x, z: base.z })?.y);
   if (suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
   escena = {
-    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0,
+    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0, g: 0, presion: 0, parches: [],
     entidades: [], aros: [], corona: [], rocas: [], trozos: [],
     publico: p.dimension.getPlayers({ location: p.location, maxDistance: 48 }),
   };
-  escena.planeta = crear("escena_planeta", mas(base, 0, PLANETA_LEJOS, 0));
+  escena.planeta = crear("escena_planeta", mas(base, 0, ANCLA, 0));
   if (!escena.planeta) {
     terminarEscena();
     p.sendMessage("§cNo se pudo crear la escena aquí. Prueba en otro lugar.");
@@ -97,8 +99,18 @@ export function alternarEscena(p, ligera = false) {
     q.addEffect("resistance", T.fin + 40, { amplifier: 4, showParticles: false });
     q.runCommand(`fog @s push ${NS}choque dc_escena`);
   });
+  if (roles) {
+    const h = { mas, mezcla, crear, mover, chispa, linea, sonar, temblar, paraTodos, intentar, petalo, romper, prop, alto: ALTO_FLOR,
+      quitar: (x) => intentar(() => x.remove()), particula: (id, pos) => intentar(() => escena.dim.spawnParticle(id, pos)) };
+    escena.reto = crearReto(escena, h, roles, dificultad);
+    escena.reto.explicar();
+  }
   sonar("ambient.weather.thunder", 0.6);
 }
+
+export const escenaActiva = () => !!escena;
+export const retoActivo = () => !!escena?.reto && ["preparar", "sostener"].includes(escena.reto.fase) && escena.t >= 225;
+export const usarEnReto = (p, especial) => escena?.reto?.usar(p, especial) ?? false;
 
 /** Lugar de cada aro en la flor: uno al centro y seis pétalos. */
 function petalo(i, cierre) {
@@ -107,6 +119,12 @@ function petalo(i, cierre) {
   const a = ((i - 1) / 6) * Math.PI * 2;
   const r = PASO * (1 - cierre * 0.55);
   return mas(escena.centro, Math.sin(a) * r, alto + cierre * 2, Math.cos(a) * r);
+}
+
+function prop(ent, nombre, valor) { intentar(() => { if (ent.getProperty(NS + nombre) !== valor) ent.setProperty(NS + nombre, valor); }); }
+function ponerPlaneta(alto, lado = 0) {
+  mover(escena.planeta, mas(escena.centro, lado, ANCLA, 0));
+  prop(escena.planeta, "alto", Math.round((alto - ANCLA) * 10) / 10);
 }
 
 /** Rompe un aro: estalla en seis barras que salen volando y caen. */
@@ -135,16 +153,112 @@ function camaras(t) {
   const en = (p, adelante, lado, alto) => mas(p, f.x * adelante + f.z * lado, alto, f.z * adelante - f.x * lado);
   if (t === 0) toma(en(o, 5, 2.5, 1), en(o, 4, -2, 1.3), mas(o, 0, 1.8, 0), 4);
   if (t === 78) toma(en(c, -44, 12, 5), en(c, -36, -4, 9), mas(c, 0, 25, 0), 7);
+  if (t === 225 && escena.reto) { paraTodos((p) => p.camera.clear()); return; }
   if (t === 225) toma(en(c, -13, 9, 2), en(c, -9, -9, 3), mas(c, 0, 30, 0), 5.5);
   if (t === T.falla + 8) toma(en(c, -20, 20, 7), en(c, -15, 24, 9), petalo(3, 0), 4);
   if (t === T.reparar - 4) toma(en(c, -30, -16, 6), en(c, -34, 2, 10), mas(c, 0, 25, 0), 3);
-  if (t === T.cierre - 12) toma(en(c, -58, 6, 16), en(c, -64, -6, 20), mas(c, 0, 36, 0), 9);
-  if (escena.travelling?.en === t) escena.travelling.fn();
+  if (t === T.cierre - 12) toma(en(c, -70, 8, 10), en(c, -78, -8, 14), mas(c, 0, 44, 0), 9);
+  if (escena.travelling?.en === t) { escena.travelling.fn(); escena.travelling = undefined; }
+}
+
+/** Gira la corona; cada parche se lleva seis piezas para cubrir su hueco. */
+function moverCorona(cierre, cae) {
+  const { centro: c, g } = escena;
+  escena.corona.forEach((s, k) => {
+    const n = suave((g - s.nace) / 30);
+    const giro = s.a + (g - T.corona) * 0.025;
+    s.pos = mas(c, Math.cos(giro) * (18 + 9 * n), Math.max(0, (ALTO_FLOR - 1 + Math.sin(giro * 2) * 2.5) * n - cae), Math.sin(giro) * (18 + 9 * n));
+    const hueco = escena.parches[Math.floor(k / 6)];
+    if (hueco) {
+      const m = suave((g - hueco.desde - (k % 6) * 3) / 16);
+      const a = ((k % 6) / 6) * Math.PI * 2;
+      s.pos = mezcla(s.pos, mas(petalo(hueco.aro, cierre), Math.sin(a) * 6.6, -cae, Math.cos(a) * 6.6), m);
+      s.pos.y = Math.max(c.y, s.pos.y);
+      if (m > 0 && m < 1) chispa("chispa_metal", s.pos);
+      if (m === 1 && !s.fija) { s.fija = true; sonar("random.anvil_land", 0.8 + (k % 6) * 0.1, 0.5); }
+    }
+    mover(s.ent, s.pos);
+  });
+}
+function rayosDeCorona() {
+  if (escena.g % (escena.ligera ? 10 : 5) !== 0) return;
+  const s = escena.corona[Math.floor(Math.random() * escena.corona.length)];
+  const a = escena.aros[Math.floor(Math.random() * AROS)];
+  if (s && a && !a.roto) linea("chispa_metal", s.pos, a.pos, 9);
+}
+function aurora() {
+  const { centro: c, g } = escena;
+  if (g % (escena.ligera ? 8 : 4) !== 0) return;
+  const a = g * 0.11;
+  chispa(g % 16 < 8 ? "aurora_turquesa" : "aurora_violeta", mas(c, Math.cos(a) * 25, 17 + Math.sin(a * 1.7) * 6, Math.sin(a) * 25));
+}
+function caerTrozos() {
+  escena.trozos = escena.trozos.filter((x) => {
+    x.v.y -= 0.03;
+    x.pos = mas(x.pos, x.v.x, x.v.y, x.v.z);
+    if (x.pos.y > escena.centro.y - 1) { mover(x.ent, x.pos); return true; }
+    chispa("polvo", mas(x.pos, 0, 1, 0));
+    intentar(() => x.ent.remove());
+    return false;
+  });
+}
+
+/** Parte jugable: la línea de tiempo se detiene hasta que ganen o pierdan. */
+function sostener() {
+  const { reto, g } = escena;
+  const abiertos = escena.aros.filter((a) => a.roto).length - escena.parches.length;
+  const meta = 1 + abiertos * 2.2 + (1 - reto.carga / 100) * 1.5;
+  escena.presion += (meta - escena.presion) * 0.03;
+  ponerPlaneta(PLANETA_CHOQUE - escena.presion, Math.sin(g * 1.7) * (0.3 + abiertos * 0.2));
+  if (g % 40 === 0) { temblar(0.08 + abiertos * 0.08, 1.5); sonar("mob.ravager.roar", 0.4, 0.4); }
+  escena.aros.forEach((a, i) => {
+    if (a.roto) return;
+    const f = a.mecha !== undefined ? 0.5 : 0.08;
+    const pos = petalo(i, 0);
+    a.pos = mas(pos, (Math.random() - 0.5) * f, (Math.random() - 0.5) * f, (Math.random() - 0.5) * f);
+    mover(a.ent, a.pos);
+    if (a.mecha !== undefined && g % 3 === 0) chispa("alarma", mas(a.pos, 0, -1, 0));
+  });
+  moverCorona(0, 0);
+  rayosDeCorona();
+  aurora();
+  caerTrozos();
+  const fin = reto.tick();
+  if (!fin) return;
+  reto.cerrar();
+  if (fin === "ganar") {
+    paraTodos((p) => p.addEffect("resistance", 260, { amplifier: 4, showParticles: false }));
+    escena.t = T.cierre - 12;
+  } else {
+    reto.fase = "derrota";
+    reto.desde = g;
+  }
+}
+
+/** La flor se deshace y el planeta cae. No rompe bloques ni mata a nadie. */
+function derrota() {
+  const n = escena.g - escena.reto.desde;
+  if (n % 5 === 0) romper(n / 5);
+  if (n === 1) { sonar("random.explode", 0.4); temblar(0.8, 3); }
+  ponerPlaneta(PLANETA_CHOQUE - escena.presion - 24 * suave(n / 75));
+  moverCorona(0, n * n * 0.012);
+  caerTrozos();
+  if (n === 60) paraTodos((p) => p.camera.fade({
+    fadeColor: { red: 0.75, green: 0.25, blue: 0.2 }, fadeTime: { fadeInTime: 0.6, holdTime: 0.8, fadeOutTime: 1.5 },
+  }));
+  if (n === 85) {
+    paraTodos((p) => p.onScreenDisplay.setTitle("§cLos cielos chocaron", { subtitle: `Llegaron al ${Math.floor(escena.reto.carga)}%`, fadeInDuration: 5, stayDuration: 60, fadeOutDuration: 15 }));
+    terminarEscena();
+  }
 }
 
 function avanzar() {
   if (!escena) return;
   if (!escena.publico.some((p) => p.isValid) || !escena.planeta.isValid) { terminarEscena(); return; }
+  escena.g++;
+  if (escena.reto?.fase === "sostener") { sostener(); return; }
+  if (escena.reto?.fase === "derrota") { derrota(); return; }
+  if (escena.reto?.fase === "preparar" && escena.t === T.falla) { escena.reto.empezar(); return; }
   const { centro: c, t } = escena;
   // El planeta gana terreno hasta que el metal refuerza la flor
   escena.presion = 5 * suave((t - T.falla) / 70) * (1 - suave((t - T.reparar - 20) / 30));
@@ -153,9 +267,9 @@ function avanzar() {
 
   // Planeta: baja, choca contra la flor, se agrieta y sale empujado
   let alto = PLANETA_LEJOS + (PLANETA_CHOQUE - PLANETA_LEJOS) * suave(t / T.dorar);
-  if (t >= T.onda) alto += 60 * suave((t - T.onda) / (T.destello - T.onda));
+  if (t >= T.onda) alto += 130 * suave((t - T.onda) / (T.destello - T.onda));
   const tiembla = t >= T.dorar && t < T.onda ? Math.sin(t * 1.7) * 0.3 : 0;
-  mover(escena.planeta, mas(c, tiembla * (peligro ? 2.5 : 1), alto - escena.presion, 0));
+  ponerPlaneta(alto - escena.presion, tiembla * (peligro ? 2.5 : 1));
   if (t === T.dorar) {
     intentar(() => escena.planeta.setProperty(NS + "agrietado", true));
     sonar("random.explode", 0.5);
@@ -237,46 +351,20 @@ function avanzar() {
     mover(a.ent, pos);
   });
   for (const x of ROTURAS) {
+    if (escena.reto) break;
     if (t === x.t - 14) sonar("random.anvil_land", 0.5);
     if (t === x.t) romper(x.aro);
+    if (t === T.reparar) escena.parches.push({ aro: x.aro, desde: escena.g });
   }
-  escena.trozos = escena.trozos.filter((x) => {
-    x.v.y -= 0.03;
-    x.pos = mas(x.pos, x.v.x, x.v.y, x.v.z);
-    if (x.pos.y > c.y - 1) { mover(x.ent, x.pos); return true; }
-    chispa("polvo", mas(x.pos, 0, 1, 0));
-    intentar(() => x.ent.remove());
-    return false;
-  });
+  caerTrozos();
 
   // Corona de metal: se arma alrededor y suelta rayos cobrizos hacia los pétalos
   if (t >= T.corona && (t - T.corona) % 5 === 0 && escena.corona.length < PIEZAS) {
     const a = (escena.corona.length / PIEZAS) * Math.PI * 2;
-    escena.corona.push({ ent: crear("escena_soporte", mas(c, Math.cos(a) * 18, 0, Math.sin(a) * 18)), nace: t, a });
+    escena.corona.push({ ent: crear("escena_soporte", mas(c, Math.cos(a) * 18, 0, Math.sin(a) * 18)), nace: escena.g, a });
   }
-  escena.corona.forEach((s, k) => {
-    const n = suave((t - s.nace) / 30);
-    const giro = s.a + (t - T.corona) * 0.025;
-    const cae = t > T.destello ? (t - T.destello) ** 2 * 0.012 : 0;
-    s.pos = mas(c, Math.cos(giro) * (18 + 9 * n), Math.max(0, (ALTO_FLOR - 1 + Math.sin(giro * 2) * 2.5) * n - cae), Math.sin(giro) * (18 + 9 * n));
-    // Doce piezas tapan los huecos de los dos aros rotos, seis en cada uno
-    const hueco = ROTURAS[Math.floor(k / 6)];
-    if (hueco && t >= T.reparar) {
-      const m = suave((t - T.reparar - (k % 6) * 3) / 16);
-      const g = ((k % 6) / 6) * Math.PI * 2;
-      const lugar = petalo(hueco.aro, cierre);
-      s.pos = mezcla(s.pos, mas(lugar, Math.sin(g) * 6.6, -cae, Math.cos(g) * 6.6), m);
-      if (s.pos.y < c.y) s.pos.y = c.y;
-      if (m > 0 && m < 1) chispa("chispa_metal", s.pos);
-      if (m === 1 && !s.fija) { s.fija = true; sonar("random.anvil_land", 0.8 + (k % 6) * 0.1, 0.5); }
-    }
-    mover(s.ent, s.pos);
-  });
-  if (t > T.dorar && t < T.onda && t % (escena.ligera ? 10 : 5) === 0) {
-    const s = escena.corona[Math.floor(Math.random() * escena.corona.length)];
-    const a = escena.aros[1 + Math.floor(Math.random() * (AROS - 1))];
-    if (s && a && !a.roto) linea("chispa_metal", s.pos, a.pos, 9);
-  }
+  moverCorona(cierre, t > T.destello ? (t - T.destello) ** 2 * 0.012 : 0);
+  if (t > T.dorar && t < T.onda) rayosDeCorona();
   const turno = (t - T.dorar) / 14;
   if (Number.isInteger(turno) && turno >= 1 && turno <= AROS) {
     intentar(() => escena.aros[turno - 1].ent.setProperty(NS + "cargado", true));
@@ -285,11 +373,7 @@ function avanzar() {
   }
 
   // Auroras alrededor de la flor
-  if (t > T.aros && t < T.destello && t % (escena.ligera ? 8 : 4) === 0) {
-    const a = t * 0.11;
-    const id = t % 16 < 8 ? "aurora_turquesa" : "aurora_violeta";
-    chispa(id, mas(c, Math.cos(a) * 25, 17 + Math.sin(a * 1.7) * 6, Math.sin(a) * 25));
-  }
+  if (t > T.aros && t < T.destello) aurora();
 
   // La flor se cierra, empuja con una onda y quedan cristales cayendo
   if (t === T.cierre) sonar("beacon.power", 0.5);
@@ -311,7 +395,7 @@ function avanzar() {
     for (const a of escena.aros) if (!a.roto) intentar(() => a.ent.setProperty(NS + "tam", 0));
     paraTodos((p) => {
       p.runCommand("fog @s remove dc_escena");
-      p.onScreenDisplay.setTitle("§bEl cielo vuelve a estar en calma", { fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 });
+      p.onScreenDisplay.setTitle(escena.reto ? "§b¡Detuvieron el choque!" : "§bEl cielo vuelve a estar en calma", { fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 });
     });
   }
   if (t >= T.destello && t < T.fin - 20 && t % 3 === 0) {

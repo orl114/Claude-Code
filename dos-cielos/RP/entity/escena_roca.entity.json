@@ -7,7 +7,7 @@
         "default": "entity"
       },
       "textures": {
-        "default": "textures/entity/planeta"
+        "default": "textures/entity/roca"
       },
       "geometry": {
         "default": "geometry.doscielos.escena_roca"

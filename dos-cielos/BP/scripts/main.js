@@ -3,7 +3,8 @@ import {
   world, system, Player, ItemStack, ItemLockMode,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
-import { alternarEscena } from "./escena.js";
+import { alternarEscena, escenaActiva, retoActivo, usarEnReto } from "./escena.js";
+import { DIFICULTADES } from "./reto.js";
 
 const NS = "doscielos:";
 
@@ -416,6 +417,7 @@ world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
     if (e.accion.def === vuelo && clave === "dash") cancelar(p); // tocar otra vez detiene el vuelo
     return;
   }
+  if (clave !== "dash" && usarEnReto(p, clave === "especial")) return;
   if (restante(p, clave) > 0) return;
   if (rol === ROLES.portador) {
     if (clave === "ataque") lanzarAros(p);
@@ -504,7 +506,7 @@ system.runInterval(() => {
     avanzarAccion(p);
     actualizarOrbita(p);
     if (ahora < (estado(p).rastroHasta ?? 0)) particula(p.dimension, NS + "chispa_cometa", pecho(p));
-    if (ahora % 4 === 0) mostrarHud(p);
+    if (ahora % 4 === 0 && !retoActivo()) mostrarHud(p);
     if (ahora % 20 === 0) intentar(() => revisarItems(p));
   }
   for (let i = proyectiles.length - 1; i >= 0; i--) {
@@ -539,14 +541,26 @@ function asignar(p, clave) {
   sonido(p.dimension, "random.levelup", p.location);
 }
 
-function sortear() {
-  const js = world.getAllPlayers();
+function sortear(lista = world.getAllPlayers()) {
+  const js = [...lista];
   for (let i = js.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [js[i], js[j]] = [js[j], js[i]];
   }
   const claves = Math.random() < 0.5 ? ["portador", "forjador"] : ["forjador", "portador"];
   js.forEach((p, i) => asignar(p, claves[i % 2]));
+}
+
+const claveRol = (p) => p.getDynamicProperty(NS + "rol");
+/** Reparte poderes solo si hace falta: el reto necesita los dos cuando hay varios jugadores. */
+function iniciarReto(p, dificultad, ligera) {
+  const cerca = p.dimension.getPlayers({ location: p.location, maxDistance: 48 });
+  if (!escenaActiva()) {
+    const presentes = new Set(cerca.map(claveRol).filter(Boolean));
+    if (cerca.length === 1) { if (!claveRol(p)) asignar(p, "portador"); }
+    else if (presentes.size < 2 || cerca.some((q) => !claveRol(q))) sortear(cerca);
+  }
+  alternarEscena(p, { ligera, dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
 }
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
@@ -560,7 +574,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   };
   reg.registerEnum(NS + "rol", Object.keys(ROLES));
   reg.registerCommand({ ...base, name: NS + "sortear", description: "Reparte los poderes al azar" }, () => {
-    system.run(sortear);
+    system.run(() => sortear());
     return ok;
   });
   reg.registerCommand({
@@ -571,7 +585,14 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   reg.registerCommand({
     ...base, name: NS + "escena", description: "Muestra la escena final; repite el comando para detenerla",
     optionalParameters: [{ name: NS + "modo", type: CustomCommandParamType.Enum }],
-  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, modo === "ligera")));
+  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera" })));
+  reg.registerEnum(NS + "dificultad", Object.keys(DIFICULTADES));
+  reg.registerCommand({
+    ...base, name: NS + "reto", description: "Juega el choque: se puede ganar o perder; repite el comando para detenerlo",
+    optionalParameters: [
+      { name: NS + "dificultad", type: CustomCommandParamType.Enum },
+      { name: NS + "modo", type: CustomCommandParamType.Enum }],
+  }, (origen, dificultad, modo) => paraJugador(origen, (p) => iniciarReto(p, dificultad, modo === "ligera")));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Quita tu poder" },
     (origen) => paraJugador(origen, (p) => asignar(p, undefined)));
 });

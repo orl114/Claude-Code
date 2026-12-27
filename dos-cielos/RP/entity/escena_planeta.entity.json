@@ -21,10 +21,12 @@
           "mover"
         ],
         "initialize": [
-          "variable.tam = 1.5;"
+          "variable.tam = 4.0;",
+          "variable.alto = 126.0;"
         ],
         "pre_animation": [
-          "variable.tam = variable.tam + ((query.property('doscielos:oculto') ? 0.0 : (query.property('doscielos:lejos') ? 0.25 : 2.0)) - variable.tam) * math.min(1.0, query.delta_time * (query.property('doscielos:oculto') ? 12.0 : 0.7));"
+          "variable.tam = variable.tam + ((query.property('doscielos:oculto') ? 0.0 : (query.property('doscielos:lejos') ? 0.6 : 5.0)) - variable.tam) * math.min(1.0, query.delta_time * (query.property('doscielos:oculto') ? 12.0 : 0.7));",
+          "variable.alto = variable.alto + (query.property('doscielos:alto') - variable.alto) * math.min(1.0, query.delta_time * 8.0);"
         ]
       },
       "render_controllers": [
