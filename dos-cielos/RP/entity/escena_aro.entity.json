@@ -19,6 +19,14 @@
       "scripts": {
         "animate": [
           "mover"
+        ],
+        "initialize": [
+          "variable.tam = 0.12;",
+          "variable.vuelo = 1.0;"
+        ],
+        "pre_animation": [
+          "variable.tam = variable.tam + (query.property('doscielos:tam') - variable.tam) * math.min(1.0, query.delta_time * 5.0);",
+          "variable.vuelo = variable.vuelo + ((query.property('doscielos:gira') ? 1.0 : 0.0) - variable.vuelo) * math.min(1.0, query.delta_time * 2.5);"
         ]
       },
       "render_controllers": [

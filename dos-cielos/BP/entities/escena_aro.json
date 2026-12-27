@@ -10,6 +10,20 @@
           "type": "bool",
           "default": false,
           "client_sync": true
+        },
+        "doscielos:gira": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "doscielos:tam": {
+          "type": "float",
+          "range": [
+            0.0,
+            3.0
+          ],
+          "default": 0.12,
+          "client_sync": true
         }
       }
     },

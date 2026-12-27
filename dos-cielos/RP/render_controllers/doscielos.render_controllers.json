@@ -65,6 +65,25 @@
         }
       }
     },
+    "controller.render.doscielos.planeta": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.piel[query.property('doscielos:agrietado')]"
+      ],
+      "arrays": {
+        "textures": {
+          "Array.piel": [
+            "Texture.default",
+            "Texture.roto"
+          ]
+        }
+      }
+    },
     "controller.render.doscielos.metal": {
       "geometry": "Geometry.default",
       "materials": [

@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:escena_roca",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/planeta"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.escena_roca"
+      },
+      "animations": {
+        "mover": "animation.doscielos.escena_roca"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.metal"
+      ]
+    }
+  }
+}

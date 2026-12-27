@@ -6,8 +6,8 @@
         "identifier": "geometry.doscielos.escena_aro",
         "texture_width": 32,
         "texture_height": 32,
-        "visible_bounds_width": 12,
-        "visible_bounds_height": 6,
+        "visible_bounds_width": 24,
+        "visible_bounds_height": 24,
         "visible_bounds_offset": [
           0,
           0,

@@ -7,7 +7,8 @@
         "default": "entity_emissive"
       },
       "textures": {
-        "default": "textures/entity/planeta"
+        "default": "textures/entity/planeta",
+        "roto": "textures/entity/planeta_roto"
       },
       "geometry": {
         "default": "geometry.doscielos.escena_planeta"
@@ -20,14 +21,14 @@
           "mover"
         ],
         "initialize": [
-          "variable.tam = 0.6;"
+          "variable.tam = 1.5;"
         ],
         "pre_animation": [
-          "variable.tam = variable.tam + ((query.property('doscielos:oculto') ? 0.0 : (query.property('doscielos:lejos') ? 0.12 : 1.0)) - variable.tam) * math.min(1.0, query.delta_time * (query.property('doscielos:oculto') ? 12.0 : 0.7));"
+          "variable.tam = variable.tam + ((query.property('doscielos:oculto') ? 0.0 : (query.property('doscielos:lejos') ? 0.25 : 2.0)) - variable.tam) * math.min(1.0, query.delta_time * (query.property('doscielos:oculto') ? 12.0 : 0.7));"
         ]
       },
       "render_controllers": [
-        "controller.render.doscielos.metal"
+        "controller.render.doscielos.planeta"
       ]
     }
   }

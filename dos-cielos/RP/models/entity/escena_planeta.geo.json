@@ -6,8 +6,8 @@
         "identifier": "geometry.doscielos.escena_planeta",
         "texture_width": 96,
         "texture_height": 96,
-        "visible_bounds_width": 44,
-        "visible_bounds_height": 44,
+        "visible_bounds_width": 90,
+        "visible_bounds_height": 90,
         "visible_bounds_offset": [
           0,
           0,
