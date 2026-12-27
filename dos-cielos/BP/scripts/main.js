@@ -3,6 +3,7 @@ import {
   world, system, Player, ItemStack, ItemLockMode,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
+import { alternarEscena } from "./escena.js";
 
 const NS = "doscielos:";
 
@@ -566,6 +567,8 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     ...base, name: NS + "poder", description: "Elige tu poder para probarlo",
     mandatoryParameters: [{ name: NS + "rol", type: CustomCommandParamType.Enum }],
   }, (origen, rol) => paraJugador(origen, (p) => asignar(p, rol)));
+  reg.registerCommand({ ...base, name: NS + "escena", description: "Muestra la escena final; repite el comando para detenerla" },
+    (origen) => paraJugador(origen, alternarEscena));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Quita tu poder" },
     (origen) => paraJugador(origen, (p) => asignar(p, undefined)));
 });

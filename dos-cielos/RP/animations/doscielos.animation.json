@@ -191,6 +191,53 @@
         }
       }
     },
+    "animation.doscielos.escena_aro": {
+      "loop": true,
+      "bones": {
+        "aro": {
+          "rotation": [
+            0,
+            "query.life_time * 45.0",
+            0
+          ],
+          "scale": "math.min(1.0, 0.1 + query.life_time * 0.9)"
+        }
+      }
+    },
+    "animation.doscielos.escena_soporte": {
+      "loop": true,
+      "bones": {
+        "bloque": {
+          "rotation": [
+            "math.max(0.0, 1.4 - query.life_time) * 160.0",
+            "query.life_time * 20.0",
+            0
+          ]
+        }
+      }
+    },
+    "animation.doscielos.escena_planeta": {
+      "loop": true,
+      "bones": {
+        "raiz": {
+          "scale": "variable.tam"
+        },
+        "esfera": {
+          "rotation": [
+            0,
+            "query.life_time * 4.0",
+            0
+          ]
+        },
+        "luna": {
+          "rotation": [
+            0,
+            "query.life_time * -9.0",
+            0
+          ]
+        }
+      }
+    },
     "animation.doscielos.aro": {
       "loop": true,
       "bones": {

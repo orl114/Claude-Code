@@ -1,0 +1,29 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doscielos:escena_aro",
+      "materials": {
+        "default": "entity_emissive"
+      },
+      "textures": {
+        "default": "textures/entity/cristal",
+        "cargado": "textures/entity/cristal_cargado"
+      },
+      "geometry": {
+        "default": "geometry.doscielos.escena_aro"
+      },
+      "animations": {
+        "mover": "animation.doscielos.escena_aro"
+      },
+      "scripts": {
+        "animate": [
+          "mover"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.doscielos.aro"
+      ]
+    }
+  }
+}
