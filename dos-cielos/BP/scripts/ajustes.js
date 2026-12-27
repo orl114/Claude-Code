@@ -29,7 +29,7 @@ export const AVISO_PULSO = 45;
 export const ESPERA = { facil: 45, normal: 30, dificil: 20 }; // segundos para que el elegido llegue al centro
 
 // ---------- Escena final ----------
-/** Momento del resplandor, contado desde que empieza la música. Cámbialo si usas otra música. */
+/** Momento del resplandor desde que el elegido llega al centro. El sonido "ascenso" dura lo mismo: si cambias uno, cambia el otro. */
 export const RESPLANDOR = 9 * 20;
 export const TEXTOS = {
   heraldo: "§eHeraldo del Alba",

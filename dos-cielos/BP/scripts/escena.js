@@ -15,7 +15,7 @@ const RADIO_CORONA = 38;
 // Alturas del punto más bajo del planeta. Solo se dibuja el casquete visible de una esfera de 640 bloques.
 const ALTO_FLOR = 32, PLANETA_LEJOS = 125, PLANETA_CHOQUE = 40;
 const ANCLA = 24; // la entidad se queda cerca y el modelo se dibuja más arriba, para que no se oculte por distancia
-// Final del Heraldo del Alba, en ticks desde que empieza la música
+// Final del Heraldo del Alba, en ticks desde que el elegido llega al centro
 const A = { sube: 30, empuje: RESPLANDOR + 60, final: RESPLANDOR + 240, destello: RESPLANDOR + 300, fin: RESPLANDOR + 400 };
 /** @type {any} */
 let escena;
@@ -68,7 +68,7 @@ function limpiarJugador(p) {
   intentar(() => p.runCommand("fog @s remove dc_escena"));
   intentar(() => p.runCommand("fog @s remove dc_alba"));
   intentar(() => p.runCommand("camerashake stop @s"));
-  intentar(() => p.runCommand("stopsound @s doscielos.alba"));
+  for (const s of ["ascenso", "expulsion", "rumor"]) intentar(() => p.runCommand(`stopsound @s doscielos.${s}`));
 }
 
 export function terminarEscena() {
@@ -86,7 +86,7 @@ function bajarElegido(e) {
 }
 
 /** Empieza la escena frente al jugador; si ya hay una, la detiene. */
-export function alternarEscena(p, { ligera = false, silencio = false, roles = undefined, dificultad = "normal" } = {}) {
+export function alternarEscena(p, { ligera = false, roles = undefined, dificultad = "normal" } = {}) {
   if (escena) { terminarEscena(); p.sendMessage("Se detuvo la escena."); return; }
   const v = p.getViewDirection();
   const l = Math.hypot(v.x, v.z);
@@ -95,7 +95,7 @@ export function alternarEscena(p, { ligera = false, silencio = false, roles = un
   const suelo = intentar(() => p.dimension.getTopmostBlock({ x: base.x, z: base.z })?.y);
   if (suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
   escena = {
-    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, silencio, t: 0, g: 0, presion: 0, parches: [],
+    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0, g: 0, presion: 0, parches: [],
     entidades: [], aros: [], corona: [], rocas: [], trozos: [],
     fase: "subida", autor: p, roles, dificultad,
     publico: p.dimension.getPlayers({ location: p.location, maxDistance: 48 }),
@@ -116,7 +116,7 @@ export function alternarEscena(p, { ligera = false, silencio = false, roles = un
     escena.reto = crearReto(escena, h, roles, dificultad);
     escena.reto.explicar();
   }
-  sonar("ambient.weather.thunder", 0.6);
+  sonar("doscielos.rumor", 0.8);
 }
 
 export const escenaActiva = () => !!escena;
@@ -153,8 +153,7 @@ function romper(i) {
     });
     linea("chispa_cometa", a.pos, pos, 3);
   }
-  sonar("random.glass", 0.5);
-  sonar("random.explode", 1.3, 0.7);
+  sonar("doscielos.aro_rompe", 0.9 + Math.random() * 0.2);
   temblar(0.6, 1);
 }
 
@@ -186,7 +185,7 @@ function moverCorona(cae) {
       s.pos = mezcla(s.pos, mas(petalo(hueco.aro), Math.sin(a) * 11, -cae, Math.cos(a) * 11), m);
       s.pos.y = Math.max(c.y, s.pos.y);
       if (m > 0 && m < 1) chispa("chispa_metal", s.pos);
-      if (m === 1 && !s.fija) { s.fija = true; sonar("random.anvil_land", 0.8 + (k % 6) * 0.1, 0.5); }
+      if (m === 1 && !s.fija) { s.fija = true; sonar("doscielos.metal", 0.8 + (k % 6) * 0.1, 0.5); }
     }
     mover(s.ent, s.pos);
   });
@@ -221,7 +220,7 @@ function sostener() {
   const meta = 1 + abiertos * 2.2 + (1 - reto.carga / 100) * 1.5;
   escena.presion += (meta - escena.presion) * 0.03;
   ponerPlaneta(PLANETA_CHOQUE - escena.presion, Math.sin(g * 1.7) * (0.3 + abiertos * 0.2));
-  if (g % 40 === 0) { temblar(0.08 + abiertos * 0.08, 1.5); sonar("mob.ravager.roar", 0.4, 0.4); }
+  if (g % 40 === 0) { temblar(0.08 + abiertos * 0.08, 1.5); sonar("doscielos.rumor", 0.9 + Math.random() * 0.2, 0.8); }
   escena.aros.forEach((a, i) => {
     if (a.roto) return;
     const f = a.mecha !== undefined ? 0.5 : 0.08;
@@ -259,7 +258,7 @@ function elegir() {
   const grupo = libres.length ? libres : vivos;
   escena.elegido = grupo[Math.floor(Math.random() * grupo.length)];
   if (!escena.elegido) return;
-  sonar("conduit.activate", 0.6);
+  sonar("doscielos.elegido", 1);
   for (const p of vivos) {
     const soy = p === escena.elegido;
     intentar(() => p.onScreenDisplay.setTitle(soy ? "§eEl alba te eligió" : "§cLa flor está cediendo", {
@@ -287,7 +286,7 @@ function esperar() {
   aguantarAros(0.6);
   moverCorona(0);
   caerTrozos();
-  if (n % 20 === 0) { temblar(0.25, 1); sonar("block.bell.hit", 0.5, 0.8); }
+  if (n % 20 === 0) { temblar(0.25, 1); sonar("doscielos.alarma", 1, 0.8); }
   // Columna de luz que marca el centro
   if (g % 3 === 0) for (let y = 0; y < 26; y += escena.ligera ? 4 : 2) chispa("chispa_alba", mas(c, 0, y, 0));
   if (g % 5 === 0) anillo("chispa_alba", 2.5, 0.3, 10, g * 0.05);
@@ -305,10 +304,10 @@ function empezarAlba() {
   escena.desde = escena.g;
   escena.base = escena.presion;
   escena.regreso = mas(escena.centro, 0, 0.1, 0);
+  sonar("doscielos.ascenso", 1);
   paraTodos((p) => {
     p.addEffect("resistance", A.fin + 60, { amplifier: 4, showParticles: false });
     p.onScreenDisplay.setActionBar(" ");
-    if (!escena.silencio) p.playSound("doscielos.alba", { volume: 1, pitch: 1 });
   });
 }
 
@@ -366,6 +365,7 @@ function alba() {
     fadeColor: { red: 1, green: 0.93, blue: 0.62 }, fadeTime: { fadeInTime: 0.2, holdTime: 0.1, fadeOutTime: 1.1 },
   }));
   if (n === RESPLANDOR) {
+    sonar("doscielos.resplandor", 1);
     escena.halo = crear("escena_alba", mas(lugar, 0, 1.1, 0));
     prop(escena.halo, "tam", 1);
     paraTodos((p) => {
@@ -390,8 +390,9 @@ function alba() {
     });
     if (n < A.destello) aguantarAros(n < A.final ? 0.18 : 0.05);
     mover(escena.halo, mas(lugar, 0, 1.1, 0));
+    if ([A.empuje, A.empuje + 55].includes(n)) sonar("doscielos.empuje", n === A.empuje ? 1 : 0.9);
     if (n === A.empuje) prop(escena.halo, "tam", 1.7);
-    if (n === A.final) { prop(escena.halo, "tam", 3); temblar(0.7, 2); }
+    if (n === A.final) { sonar("doscielos.expulsion", 1); prop(escena.halo, "tam", 3); temblar(0.7, 2); }
     if (n === A.destello + 15) prop(escena.halo, "tam", 0.6);
     if (n === A.fin - 25) prop(escena.halo, "tam", 0);
     if (g % (escena.ligera ? 6 : 3) === 0) chispa("luz_alba", mas(lugar, 0, 1, 0));
@@ -411,6 +412,7 @@ function alba() {
     fadeColor: { red: 1, green: 0.97, blue: 0.82 }, fadeTime: { fadeInTime: 0.25, holdTime: 0.2, fadeOutTime: 1.4 },
   }));
   if (n === A.destello) {
+    sonar("doscielos.calma", 1);
     prop(escena.planeta, "oculto", true);
     for (const a of escena.aros) if (!a.roto) prop(a.ent, "tam", 0);
     paraTodos((p) => p.onScreenDisplay.setTitle(TEXTOS.victoria, { subtitle: TEXTOS.victoriaSub, fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 }));
@@ -431,7 +433,7 @@ function rocas(caen) {
 function derrota() {
   const n = escena.g - escena.desde;
   if (n % 5 === 0) romper(n / 5);
-  if (n === 1) { sonar("random.explode", 0.4); temblar(0.8, 3); }
+  if (n === 1) { sonar("doscielos.choque", 1); temblar(0.8, 3); }
   ponerPlaneta(PLANETA_CHOQUE - escena.presion - 30 * suave(n / 75));
   moverCorona(n * n * 0.012);
   caerTrozos();
@@ -466,12 +468,12 @@ function avanzar() {
   ponerPlaneta(alto - escena.presion, tiembla * (peligro ? 2.5 : 1));
   if (t === T.dorar) {
     intentar(() => escena.planeta.setProperty(NS + "agrietado", true));
-    sonar("random.explode", 0.5);
+    sonar("doscielos.choque", 1);
     temblar(0.5, 1);
   }
   if (peligro && t % 10 === 0) temblar(0.25 + escena.presion * 0.05, 0.6);
-  if (peligro && t % 14 === 0) sonar("block.bell.hit", 0.5, 0.7);
-  if (t % 40 === 0) { temblar(0.12 + t / 1800, 2); sonar("mob.ravager.roar", 0.4, 0.4); }
+  if (peligro && t % 14 === 0) sonar("doscielos.alarma", 1, 0.7);
+  if (t % 40 === 0) { temblar(0.12 + t / 1800, 2); sonar("doscielos.rumor", 0.9 + Math.random() * 0.2, 0.8); }
 
   // Rocas y polvo que se levantan del suelo
   if (t >= 30 && t % 12 === 0 && escena.rocas.length < ROCAS) {
@@ -492,7 +494,7 @@ function avanzar() {
       intentar(() => ent.setProperty(NS + "gira", true));
       escena.aros.push({ ent, nace: T.aros + i * 14, golpe: 0 });
     }
-    sonar("beacon.activate", 1.4);
+    sonar("doscielos.aros_giran", 1);
   }
   escena.aros.forEach((a, i) => {
     if (a.roto) return;
@@ -506,7 +508,7 @@ function avanzar() {
     else if (n < 1) {
       if (t === a.nace) {
         a.salida = salida;
-        sonar("item.trident.riptide_1", 0.8 + i * 0.08);
+        sonar("doscielos.aro_lanza", 0.8 + i * 0.08);
         linea("chispa_cometa", salida, mas(salida, 0, 5, 0), 6);
       }
       // Arranca de golpe y frena al ganar tamaño
@@ -518,13 +520,13 @@ function avanzar() {
     } else if (!a.lista) {
       a.lista = true;
       intentar(() => a.ent.setProperty(NS + "gira", false));
-      sonar("random.glass", 0.6 + i * 0.1, 0.5);
+      sonar("doscielos.aro_encaja", 0.8 + i * 0.1, 0.5);
     }
     // Crece en tres golpes
     if (a.golpe < GOLPES.length && n >= GOLPES[a.golpe][0]) {
       const tam = GOLPES[a.golpe++][1];
       intentar(() => a.ent.setProperty(NS + "tam", tam));
-      sonar("conduit.activate", 1.5 - a.golpe * 0.3, 0.6);
+      sonar("doscielos.aro_crece", 1.5 - a.golpe * 0.3, 0.6);
       if (a.golpe === GOLPES.length) temblar(0.15, 0.4);
       for (let k = cuantas(8); k > 0; k--) chispa("chispa_cometa", mas(pos, Math.cos(k) * tam * 3, 0, Math.sin(k) * tam * 3));
     }
@@ -540,7 +542,7 @@ function avanzar() {
     mover(a.ent, pos);
   });
   for (const x of ROTURAS) {
-    if (t === x.t - 14) sonar("random.anvil_land", 0.5);
+    if (t === x.t - 14) sonar("doscielos.metal", 0.5);
     if (t === x.t) romper(x.aro);
   }
   caerTrozos();
@@ -555,8 +557,8 @@ function avanzar() {
   const turno = (t - T.dorar) / 14;
   if (Number.isInteger(turno) && turno >= 1 && turno <= AROS) {
     intentar(() => escena.aros[turno - 1].ent.setProperty(NS + "cargado", true));
-    sonar("random.anvil_land", 0.7 + turno * 0.1, 0.5);
-    sonar("random.orb", 0.5 + turno * 0.12);
+    sonar("doscielos.metal", 0.7 + turno * 0.1, 0.5);
+    sonar("doscielos.aro_encaja", 0.7 + turno * 0.12);
   }
 
   // Auroras alrededor de la flor

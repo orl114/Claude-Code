@@ -22,5 +22,16 @@ def empaquetar():
     print("Listo:", destino)
 
 
+def proyecto():
+    """Copia editable, con BP y RP en la raíz del ZIP."""
+    destino = RAIZ / "dist" / "DosCielos_editable.zip"
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in [RAIZ / "LEEME.md", *sorted(f for d in ("BP", "RP", "tools") for f in (RAIZ / d).rglob("*"))]:
+            if f.is_file() and "__pycache__" not in f.parts and not f.name.startswith("musica"):
+                z.write(f, f.relative_to(RAIZ).as_posix())
+    print("Listo:", destino)
+
+
 if __name__ == "__main__":
     empaquetar()
+    proyecto()

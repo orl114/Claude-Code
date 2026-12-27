@@ -26,7 +26,7 @@ export function crearReto(escena, h, roles, dificultad) {
     if (a.mecha !== undefined) return;
     a.mecha = d.mecha;
     h.prop(a.ent, "inestable", true);
-    h.sonar("block.bell.hit", 0.6, 0.9);
+    h.sonar("doscielos.alarma", 1, 0.9);
   }
   function lanzarMeteoro() {
     const i = azar(escena.aros.map((a, k) => k).filter((k) => !escena.aros[k].roto));
@@ -34,7 +34,7 @@ export function crearReto(escena, h, roles, dificultad) {
     const g = Math.random() * Math.PI * 2;
     const desde = h.mas(escena.centro, Math.cos(g) * 36, h.alto + 10, Math.sin(g) * 36);
     r.meteoros.push({ ent: h.crear("escena_meteoro", desde), desde, pos: desde, aro: i, t: 0 });
-    h.sonar("mob.ghast.fireball", 0.5, 0.8);
+    h.sonar("doscielos.meteoro", 0.7, 0.8);
   }
 
   /** Elige lo que esté más centrado en la mira. */
@@ -61,7 +61,7 @@ export function crearReto(escena, h, roles, dificultad) {
       r.usos.set(p.id, escena.g);
       escena.parches.push({ aro: o.i, desde: escena.g });
       h.linea("chispa_metal", ojo, o.pos, 12);
-      h.sonar("mob.irongolem.repair", 0.7);
+      h.sonar("doscielos.metal", 0.7);
       return true;
     }
     const opciones = [];
@@ -74,13 +74,13 @@ export function crearReto(escena, h, roles, dificultad) {
       firme(o.a);
       r.carga = Math.min(100, r.carga + 1.5);
       h.linea("chispa_cometa", ojo, o.pos, 12);
-      h.sonar("random.orb", 1.4);
+      h.sonar("doscielos.aro_encaja", 1.4);
     } else {
       const q = resta(o.pos, escena.centro), l = Math.hypot(q.x, q.z) || 1;
       o.m.fuera = { x: (q.x / l) * 1.3, y: 0.7, z: (q.z / l) * 1.3 };
       o.m.t = 0;
       h.linea("chispa_metal", ojo, o.pos, 12);
-      h.sonar("random.anvil_land", 1.3, 0.8);
+      h.sonar("doscielos.metal", 1.3, 0.8);
     }
     return true;
   };
@@ -97,7 +97,7 @@ export function crearReto(escena, h, roles, dificultad) {
         if (n >= 1) {
           const a = escena.aros[m.aro];
           h.particula("minecraft:huge_explosion_emitter", m.pos);
-          h.sonar("random.explode", 0.8);
+          h.sonar("doscielos.choque", 1.2);
           h.temblar(0.4, 0.6);
           if (!a.roto) { if (a.mecha !== undefined) h.romper(m.aro); else desestabilizar(a); }
           h.quitar(m.ent);
@@ -117,13 +117,13 @@ export function crearReto(escena, h, roles, dificultad) {
       h.paraTodos((p) => p.onScreenDisplay.setTitle("§c¡Agáchate!", {
         subtitle: "La gravedad del planeta va a jalar", fadeInDuration: 2, stayDuration: AVISO_PULSO - 8, fadeOutDuration: 6,
       }));
-      h.sonar("mob.warden.sonic_charge", 0.8);
+      h.sonar("doscielos.gravedad_aviso", 1);
       return;
     }
     if (r.tiempo < r.pulsoEn) return;
     r.pulsoEn = undefined;
     r.proxPulso = r.tiempo + 260 / d.ritmo;
-    h.sonar("mob.warden.sonic_boom", 0.6);
+    h.sonar("doscielos.gravedad_pulso", 1);
     h.temblar(0.5, 0.8);
     for (const p of jugadores()) {
       if (p.isSneaking) continue;
@@ -167,7 +167,7 @@ export function crearReto(escena, h, roles, dificultad) {
       if (--a.mecha <= 0) { h.romper(i); return; }
       const cada = a.mecha < 50 ? 3 : 7; // parpadea más rápido cuando está por romperse
       if (a.mecha % cada === 0) h.prop(a.ent, "cargado", Math.floor(a.mecha / cada) % 2 === 0);
-      if (a.mecha === 50) h.sonar("block.bell.hit", 1.1, 1);
+      if (a.mecha === 50) h.sonar("doscielos.alarma", 1.3, 1);
     });
     moverMeteoros();
     pulsoDeGravedad();

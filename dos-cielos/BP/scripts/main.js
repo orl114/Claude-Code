@@ -555,7 +555,7 @@ function iniciarReto(p, dificultad, modo) {
       for (const q of orden.slice(2)) if (claveRol(q)) asignar(q, undefined);
     }
   }
-  alternarEscena(p, { ligera: modo === "ligera", silencio: modo === "silencio", dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
+  alternarEscena(p, { ligera: modo === "ligera", dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
 }
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
@@ -576,11 +576,11 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     ...base, name: NS + "poder", description: "Elige tu poder para probarlo",
     mandatoryParameters: [{ name: NS + "rol", type: CustomCommandParamType.Enum }],
   }, (origen, rol) => paraJugador(origen, (p) => asignar(p, rol)));
-  reg.registerEnum(NS + "modo", ["completa", "ligera", "silencio"]);
+  reg.registerEnum(NS + "modo", ["completa", "ligera"]);
   reg.registerCommand({
     ...base, name: NS + "escena", description: "Muestra la escena final; repite el comando para detenerla",
     optionalParameters: [{ name: NS + "modo", type: CustomCommandParamType.Enum }],
-  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera", silencio: modo === "silencio" })));
+  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera" })));
   reg.registerEnum(NS + "dificultad", Object.keys(DIFICULTADES));
   reg.registerCommand({
     ...base, name: NS + "reto", description: "Juega el choque de los dos cielos; repite el comando para detenerlo",

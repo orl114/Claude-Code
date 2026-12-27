@@ -12,7 +12,7 @@
 | Modelos | `RP/models/entity/*.geo.json` | Blockbench |
 | Animaciones | `RP/animations/` | VS Code o Blockbench |
 | Partículas | `RP/particles/` | VS Code o Snowstorm |
-| Música | `RP/sounds/doscielos/alba.ogg` | Audacity (exporta como OGG con el mismo nombre) |
+| Efectos de sonido | `RP/sounds/doscielos/*.ogg` (conserva el nombre) | Audacity, en mono y OGG |
 
 Las texturas de cristales, planeta y halo usan la transparencia para el brillo: menos opacidad es más luz propia.
 Usa un editor que conserve el canal alfa.
@@ -22,7 +22,7 @@ Usa un editor que conserve el canal alfa.
 1. Sube el número de versión en `BP/manifest.json` y `RP/manifest.json` (en todos los lugares donde aparece, incluida la
    dependencia de BP hacia RP), para que Minecraft lo tome como actualización.
 2. **Con Python:** ejecuta `python tools/empaquetar.py`. También avisa si un JSON quedó mal escrito.
-3. **Sin Python:** selecciona las carpetas `BP` y `RP`, comprímelas juntas en un `.zip` y cambia la extensión a `.mcaddon`.
+3. **Sin Python:** entra a la carpeta del proyecto, selecciona **solo** `BP` y `RP` (no la carpeta que las contiene), comprímelas juntas en un `.zip` y cambia la extensión a `.mcaddon`.
 
 ## Probar más rápido en Windows
 
@@ -37,5 +37,5 @@ Ese programa vuelve a crear los modelos, texturas y JSON, y **borra lo que hayas
 ## Comandos
 
 - `/doscielos:poder portador` o `forjador`, `/doscielos:sortear`, `/doscielos:quitar`
-- `/doscielos:escena [completa|ligera|silencio]`
-- `/doscielos:reto [facil|normal|dificil] [completa|ligera|silencio]`
+- `/doscielos:escena [completa|ligera]`
+- `/doscielos:reto [facil|normal|dificil] [completa|ligera]`

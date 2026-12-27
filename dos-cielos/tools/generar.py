@@ -10,7 +10,7 @@ import arte
 RAIZ = Path(__file__).resolve().parent.parent
 BP, RP = RAIZ / "BP", RAIZ / "RP"
 NS = "doscielos:"
-VERSION = [0, 7, 0]
+VERSION = [0, 8, 0]
 MOTOR = [1, 21, 100]
 U = dict(bp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a01", datos="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a02",
          script="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a03", rp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a04",
@@ -464,13 +464,10 @@ for nombre, color, inicio in (("choque", "#B0506A", 0.5), ("amanecer", "#FFD27A"
         "description": {"identifier": NS + nombre},
         "distance": {"air": {"fog_start": inicio, "fog_end": 1.0, "fog_color": color, "render_distance_type": "render"}}}})
 
-# Música original; "min_distance" evita que baje de volumen al moverse la cámara
-if not (RP / "sounds/doscielos/alba.ogg").exists():  # bórrala para componerla de nuevo (pide scipy y ffmpeg)
-    import musica_piano
-    musica_piano.guardar(RP / "sounds/doscielos/alba.ogg")
-escribir(RP / "sounds/sound_definitions.json", {"format_version": "1.14.0", "sound_definitions": {
-    "doscielos.alba": {"category": "ui", "min_distance": 1000.0, "max_distance": 2000.0,
-                       "sounds": [{"name": "sounds/doscielos/alba", "stream": True, "volume": 1.0}]}}})
+# Efectos de sonido originales; solo se crean si faltan, para no borrar los que cambies
+if not (RP / "sounds/sound_definitions.json").exists():
+    import efectos
+    efectos.guardar_todo()
 
 p = Image.new("RGBA", (8, 8))
 for y in range(8):

@@ -1,16 +1,148 @@
 {
   "format_version": "1.14.0",
   "sound_definitions": {
-    "doscielos.alba": {
-      "category": "ui",
-      "min_distance": 1000.0,
-      "max_distance": 2000.0,
+    "doscielos.rumor": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
       "sounds": [
-        {
-          "name": "sounds/doscielos/alba",
-          "stream": true,
-          "volume": 1.0
-        }
+        "sounds/doscielos/rumor"
+      ]
+    },
+    "doscielos.choque": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/choque"
+      ]
+    },
+    "doscielos.aros_giran": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/aros_giran"
+      ]
+    },
+    "doscielos.aro_lanza": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/aro_lanza"
+      ]
+    },
+    "doscielos.aro_crece": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/aro_crece"
+      ]
+    },
+    "doscielos.aro_encaja": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/aro_encaja"
+      ]
+    },
+    "doscielos.aro_rompe": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/aro_rompe"
+      ]
+    },
+    "doscielos.alarma": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/alarma"
+      ]
+    },
+    "doscielos.metal": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/metal"
+      ]
+    },
+    "doscielos.meteoro": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/meteoro"
+      ]
+    },
+    "doscielos.gravedad_aviso": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/gravedad_aviso"
+      ]
+    },
+    "doscielos.gravedad_pulso": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/gravedad_pulso"
+      ]
+    },
+    "doscielos.elegido": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/elegido"
+      ]
+    },
+    "doscielos.ascenso": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/ascenso"
+      ]
+    },
+    "doscielos.resplandor": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/resplandor"
+      ]
+    },
+    "doscielos.empuje": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/empuje"
+      ]
+    },
+    "doscielos.expulsion": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/expulsion"
+      ]
+    },
+    "doscielos.calma": {
+      "category": "player",
+      "min_distance": 200.0,
+      "max_distance": 400.0,
+      "sounds": [
+        "sounds/doscielos/calma"
       ]
     }
   }
