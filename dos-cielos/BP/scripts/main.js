@@ -4,20 +4,9 @@ import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
 import { alternarEscena, escenaActiva, retoActivo, usarEnReto } from "./escena.js";
-import { DIFICULTADES } from "./reto.js";
+import { CFG, DIFICULTADES } from "./ajustes.js";
 
 const NS = "doscielos:";
-
-// ---------- Ajustes (20 ticks = 1 segundo) ----------
-const CFG = {
-  aros: { total: 7, porRafaga: 3, dano: 6, alcance: 26, velocidad: 1.3, cd: 12 },
-  estela: { fuerza: 2.6, alto: 0.75, cd: 50 },
-  nova: { radio: 9, dano: 12, carga: 16, cd: 240 },
-  chatarra: { piezas: 3, dano: 8, alcance: 30, velocidad: 1.5, carga: 12, cd: 28 },
-  vuelo: { duracion: 80, fuerza: 0.9, cd: 140, radioDesvio: 5 },
-  campo: { radio: 12, duracion: 60, dano: 14, cd: 300 },
-  carga: { radio: 10, duracion: 200 }, // bono que el Forjador da a los aros
-};
 
 const ROLES = {
   portador: {
@@ -553,7 +542,7 @@ function sortear(lista = world.getAllPlayers()) {
 
 const claveRol = (p) => p.getDynamicProperty(NS + "rol");
 /** Reparte poderes solo si hace falta: el reto necesita los dos cuando hay varios jugadores. */
-function iniciarReto(p, dificultad, ligera) {
+function iniciarReto(p, dificultad, modo) {
   const cerca = p.dimension.getPlayers({ location: p.location, maxDistance: 48 });
   if (!escenaActiva()) {
     const presentes = new Set(cerca.map(claveRol).filter(Boolean));
@@ -566,7 +555,7 @@ function iniciarReto(p, dificultad, ligera) {
       for (const q of orden.slice(2)) if (claveRol(q)) asignar(q, undefined);
     }
   }
-  alternarEscena(p, { ligera, dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
+  alternarEscena(p, { ligera: modo === "ligera", silencio: modo === "silencio", dificultad, roles: { rol: claveRol, principal: (q) => enMano(q) === rolDe(q)?.items[0] } });
 }
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
@@ -587,18 +576,18 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     ...base, name: NS + "poder", description: "Elige tu poder para probarlo",
     mandatoryParameters: [{ name: NS + "rol", type: CustomCommandParamType.Enum }],
   }, (origen, rol) => paraJugador(origen, (p) => asignar(p, rol)));
-  reg.registerEnum(NS + "modo", ["completa", "ligera"]);
+  reg.registerEnum(NS + "modo", ["completa", "ligera", "silencio"]);
   reg.registerCommand({
     ...base, name: NS + "escena", description: "Muestra la escena final; repite el comando para detenerla",
     optionalParameters: [{ name: NS + "modo", type: CustomCommandParamType.Enum }],
-  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera" })));
+  }, (origen, modo) => paraJugador(origen, (p) => alternarEscena(p, { ligera: modo === "ligera", silencio: modo === "silencio" })));
   reg.registerEnum(NS + "dificultad", Object.keys(DIFICULTADES));
   reg.registerCommand({
     ...base, name: NS + "reto", description: "Juega el choque de los dos cielos; repite el comando para detenerlo",
     optionalParameters: [
       { name: NS + "dificultad", type: CustomCommandParamType.Enum },
       { name: NS + "modo", type: CustomCommandParamType.Enum }],
-  }, (origen, dificultad, modo) => paraJugador(origen, (p) => iniciarReto(p, dificultad, modo === "ligera")));
+  }, (origen, dificultad, modo) => paraJugador(origen, (p) => iniciarReto(p, dificultad, modo)));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Quita tu poder" },
     (origen) => paraJugador(origen, (p) => asignar(p, undefined)));
 });

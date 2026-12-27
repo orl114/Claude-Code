@@ -87,9 +87,14 @@ def componer():
     return np.tanh(out / np.abs(out).max() * 1.5) / np.tanh(1.5) * .89
 
 
-if __name__ == "__main__":
+def guardar(destino):
+    Path(destino).parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         w = Path(d) / "a.wav"
         with wave.open(str(w), "wb") as f:
             f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((componer().T * 32767).astype("<i2").tobytes())
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(w), "-c:a", "libvorbis", "-q:a", "5", sys.argv[1]], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(w), "-c:a", "libvorbis", "-q:a", "5", str(destino)], check=True)
+
+
+if __name__ == "__main__":
+    guardar(sys.argv[1])

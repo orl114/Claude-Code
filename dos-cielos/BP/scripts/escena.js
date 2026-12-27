@@ -1,6 +1,7 @@
 // Dos Cielos - Escena final: los aros se elevan, crecen y se abren como una flor que frena al planeta
 import { world, system, EasingType } from "@minecraft/server";
 import { crearReto } from "./reto.js";
+import { ESPERA, RESPLANDOR, TEXTOS } from "./ajustes.js";
 
 const NS = "doscielos:";
 // Momentos de la escena, en ticks (20 = 1 segundo)
@@ -14,11 +15,8 @@ const RADIO_CORONA = 38;
 // Alturas del punto más bajo del planeta. Solo se dibuja el casquete visible de una esfera de 640 bloques.
 const ALTO_FLOR = 32, PLANETA_LEJOS = 125, PLANETA_CHOQUE = 40;
 const ANCLA = 24; // la entidad se queda cerca y el modelo se dibuja más arriba, para que no se oculte por distancia
-const ESPERA = { facil: 45, normal: 30, dificil: 20 }; // segundos para que el elegido llegue al centro
-// Final del Heraldo del Alba, en ticks desde que empieza la música.
-// Si cambias la música (RP/sounds/doscielos/alba.ogg), ajusta aquí el momento del resplandor.
-const RESPLANDOR = 9 * 20;
-const A = { sube: 30, empuje: RESPLANDOR + 55, final: RESPLANDOR + 165, destello: RESPLANDOR + 270, fin: RESPLANDOR + 350 };
+// Final del Heraldo del Alba, en ticks desde que empieza la música
+const A = { sube: 30, empuje: RESPLANDOR + 60, final: RESPLANDOR + 240, destello: RESPLANDOR + 300, fin: RESPLANDOR + 400 };
 /** @type {any} */
 let escena;
 
@@ -88,7 +86,7 @@ function bajarElegido(e) {
 }
 
 /** Empieza la escena frente al jugador; si ya hay una, la detiene. */
-export function alternarEscena(p, { ligera = false, roles = undefined, dificultad = "normal" } = {}) {
+export function alternarEscena(p, { ligera = false, silencio = false, roles = undefined, dificultad = "normal" } = {}) {
   if (escena) { terminarEscena(); p.sendMessage("Se detuvo la escena."); return; }
   const v = p.getViewDirection();
   const l = Math.hypot(v.x, v.z);
@@ -97,7 +95,7 @@ export function alternarEscena(p, { ligera = false, roles = undefined, dificulta
   const suelo = intentar(() => p.dimension.getTopmostBlock({ x: base.x, z: base.z })?.y);
   if (suelo !== undefined && Math.abs(suelo + 1 - base.y) < 12) base.y = suelo + 1;
   escena = {
-    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, t: 0, g: 0, presion: 0, parches: [],
+    dim: p.dimension, centro: base, origen: { ...p.location }, f, ligera, silencio, t: 0, g: 0, presion: 0, parches: [],
     entidades: [], aros: [], corona: [], rocas: [], trozos: [],
     fase: "subida", autor: p, roles, dificultad,
     publico: p.dimension.getPlayers({ location: p.location, maxDistance: 48 }),
@@ -310,13 +308,13 @@ function empezarAlba() {
   paraTodos((p) => {
     p.addEffect("resistance", A.fin + 60, { amplifier: 4, showParticles: false });
     p.onScreenDisplay.setActionBar(" ");
-    p.playSound("doscielos.alba", { volume: 1, pitch: 1 });
+    if (!escena.silencio) p.playSound("doscielos.alba", { volume: 1, pitch: 1 });
   });
 }
 
 /** Cuánto han levantado al planeta: avanzan, ceden un poco y al final lo expulsan. */
 function empuje(n) {
-  const pasos = [[A.empuje, 0], [A.empuje + 28, 6], [A.empuje + 48, 2.5], [A.empuje + 78, 11], [A.final - 12, 7.5], [A.final, 8], [A.destello, 46]];
+  const pasos = [[A.empuje, 0], [A.empuje + 30, 6], [A.empuje + 55, 2.5], [A.empuje + 95, 12], [A.empuje + 120, 12.5], [A.final - 12, 7.5], [A.final, 8], [A.destello, 46]];
   for (let i = 1; i < pasos.length; i++) {
     const [t0, y0] = pasos[i - 1], [t1, y1] = pasos[i];
     if (n < t1) return y0 + (y1 - y0) * (i === pasos.length - 1 ? ((Math.max(n, t0) - t0) / (t1 - t0)) ** 2 : suave((n - t0) / (t1 - t0)));
@@ -373,7 +371,7 @@ function alba() {
     paraTodos((p) => {
       p.runCommand("fog @s remove dc_escena");
       p.runCommand(`fog @s push ${NS}amanecer dc_alba`);
-      p.onScreenDisplay.setTitle("§eHeraldo del Alba", { fadeInDuration: 6, stayDuration: 34, fadeOutDuration: 14 });
+      p.onScreenDisplay.setTitle(TEXTOS.heraldo, { fadeInDuration: 6, stayDuration: 34, fadeOutDuration: 14 });
     });
     temblar(0.6, 1);
     escena.parches = [];
@@ -415,7 +413,7 @@ function alba() {
   if (n === A.destello) {
     prop(escena.planeta, "oculto", true);
     for (const a of escena.aros) if (!a.roto) prop(a.ent, "tam", 0);
-    paraTodos((p) => p.onScreenDisplay.setTitle("§eAmaneció", { subtitle: "El otro cielo se aleja", fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 }));
+    paraTodos((p) => p.onScreenDisplay.setTitle(TEXTOS.victoria, { subtitle: TEXTOS.victoriaSub, fadeInDuration: 10, stayDuration: 40, fadeOutDuration: 15 }));
   }
   if (n >= A.destello && n < A.fin - 20 && n % 3 === 0) for (let k = cuantas(4); k > 0; k--) {
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 30;
@@ -441,7 +439,7 @@ function derrota() {
     fadeColor: { red: 0.75, green: 0.25, blue: 0.2 }, fadeTime: { fadeInTime: 0.6, holdTime: 0.8, fadeOutTime: 1.5 },
   }));
   if (n === 85) {
-    paraTodos((p) => p.onScreenDisplay.setTitle("§cLos cielos chocaron", { subtitle: "Nadie llegó al centro a tiempo", fadeInDuration: 5, stayDuration: 60, fadeOutDuration: 15 }));
+    paraTodos((p) => p.onScreenDisplay.setTitle(TEXTOS.derrota, { subtitle: TEXTOS.derrotaSub, fadeInDuration: 5, stayDuration: 60, fadeOutDuration: 15 }));
     terminarEscena();
   }
 }

@@ -1,16 +1,16 @@
-"""Genera los JSON y texturas de Dos Cielos y empaqueta dist/DosCielos.mcaddon.
+"""OJO: sobrescribe los JSON y texturas de BP y RP. Si los editaste a mano, usa empaquetar.py.
+Genera los JSON y texturas de Dos Cielos y empaqueta dist/DosCielos.mcaddon.
 Uso: python3 tools/generar.py   (requiere Pillow y numpy)"""
-import json, math, random, zipfile
+import json, math, random
 from pathlib import Path
 from PIL import Image, ImageDraw
 import numpy as np
 import arte
-import musica
 
 RAIZ = Path(__file__).resolve().parent.parent
 BP, RP = RAIZ / "BP", RAIZ / "RP"
 NS = "doscielos:"
-VERSION = [0, 6, 0]
+VERSION = [0, 7, 0]
 MOTOR = [1, 21, 100]
 U = dict(bp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a01", datos="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a02",
          script="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a03", rp="6f1b0c52-3a0e-4d0b-9c55-0f6c4b1f7a04",
@@ -465,8 +465,9 @@ for nombre, color, inicio in (("choque", "#B0506A", 0.5), ("amanecer", "#FFD27A"
         "distance": {"air": {"fog_start": inicio, "fog_end": 1.0, "fog_color": color, "render_distance_type": "render"}}}})
 
 # Música original; "min_distance" evita que baje de volumen al moverse la cámara
-if not (RP / "sounds/doscielos/alba.ogg").exists():  # tarda; bórrala para componerla de nuevo
-    musica.guardar(RP / "sounds/doscielos/alba.ogg")
+if not (RP / "sounds/doscielos/alba.ogg").exists():  # bórrala para componerla de nuevo (pide scipy y ffmpeg)
+    import musica_piano
+    musica_piano.guardar(RP / "sounds/doscielos/alba.ogg")
 escribir(RP / "sounds/sound_definitions.json", {"format_version": "1.14.0", "sound_definitions": {
     "doscielos.alba": {"category": "ui", "min_distance": 1000.0, "max_distance": 2000.0,
                        "sounds": [{"name": "sounds/doscielos/alba", "stream": True, "volume": 1.0}]}}})
@@ -515,11 +516,5 @@ for destino in (BP, RP):
     guardar(portada, destino / "pack_icon.png")
 
 # ---------- Paquete ----------
-dist = RAIZ / "dist"
-dist.mkdir(exist_ok=True)
-with zipfile.ZipFile(dist / "DosCielos.mcaddon", "w", zipfile.ZIP_DEFLATED) as z:
-    for base, nombre in ((BP, "DosCielos_BP"), (RP, "DosCielos_RP")):
-        for f in sorted(base.rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts:
-                z.write(f, f"{nombre}/{f.relative_to(base)}")
-print("Listo:", dist / "DosCielos.mcaddon")
+import empaquetar
+empaquetar.empaquetar()

@@ -1,0 +1,41 @@
+# Dos Cielos: guía para editar
+
+## Qué editar
+
+| Quiero cambiar | Archivo | Programa |
+|---|---|---|
+| Daño, esperas, dificultad, textos, segundo del resplandor | `BP/scripts/ajustes.js` | VS Code o Bloc de notas |
+| Poderes | `BP/scripts/main.js` | VS Code |
+| Escena, cámaras y final | `BP/scripts/escena.js` | VS Code |
+| Reglas del reto | `BP/scripts/reto.js` | VS Code |
+| Texturas | `RP/textures/` | Paint.NET, GIMP o Blockbench |
+| Modelos | `RP/models/entity/*.geo.json` | Blockbench |
+| Animaciones | `RP/animations/` | VS Code o Blockbench |
+| Partículas | `RP/particles/` | VS Code o Snowstorm |
+| Música | `RP/sounds/doscielos/alba.ogg` | Audacity (exporta como OGG con el mismo nombre) |
+
+Las texturas de cristales, planeta y halo usan la transparencia para el brillo: menos opacidad es más luz propia.
+Usa un editor que conserve el canal alfa.
+
+## Volver a armar el mod
+
+1. Sube el número de versión en `BP/manifest.json` y `RP/manifest.json` (en todos los lugares donde aparece, incluida la
+   dependencia de BP hacia RP), para que Minecraft lo tome como actualización.
+2. **Con Python:** ejecuta `python tools/empaquetar.py`. También avisa si un JSON quedó mal escrito.
+3. **Sin Python:** selecciona las carpetas `BP` y `RP`, comprímelas juntas en un `.zip` y cambia la extensión a `.mcaddon`.
+
+## Probar más rápido en Windows
+
+Copia `BP` dentro de `development_behavior_packs` y `RP` dentro de `development_resource_packs`, en la carpeta `com.mojang`.
+Así, los cambios se cargan al volver a entrar al mundo, sin importar el archivo cada vez.
+
+## Cuidado con `tools/generar.py`
+
+Ese programa vuelve a crear los modelos, texturas y JSON, y **borra lo que hayas cambiado a mano en ellos**.
+Úsalo solo si prefieres editar el diseño desde el código (necesita `pip install pillow numpy`).
+
+## Comandos
+
+- `/doscielos:poder portador` o `forjador`, `/doscielos:sortear`, `/doscielos:quitar`
+- `/doscielos:escena [completa|ligera|silencio]`
+- `/doscielos:reto [facil|normal|dificil] [completa|ligera|silencio]`

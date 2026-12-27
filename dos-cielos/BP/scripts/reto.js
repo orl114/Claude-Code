@@ -1,17 +1,6 @@
 // Dos Cielos - Reto: sostener la flor. Siempre termina cediendo; aguantar hasta el 100% da más tiempo al elegido.
 import { system } from "@minecraft/server";
-
-/** segundos: tiempo mínimo de carga; ritmo: frecuencia de problemas; mecha: ticks para salvar un aro. */
-export const DIFICULTADES = {
-  facil: { segundos: 45, ritmo: 0.75, mecha: 170 },
-  normal: { segundos: 65, ritmo: 1, mecha: 130 },
-  dificil: { segundos: 85, ritmo: 1.4, mecha: 95 },
-};
-const ROTOS_PARA_CEDER = 4;
-const MAX_PARCHES = 2;
-const RADIO_ZONA = 26;
-const VUELO_METEORO = 80;
-const AVISO_PULSO = 45;
+import { DIFICULTADES, ROTOS_PARA_CEDER, MAX_PARCHES, RADIO_ZONA, VUELO_METEORO, AVISO_PULSO } from "./ajustes.js";
 
 const resta = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const azar = (lista) => lista[Math.floor(Math.random() * lista.length)];
