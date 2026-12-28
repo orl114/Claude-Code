@@ -1,6 +1,7 @@
 // Regeneración - Ajustes. 20 ticks = 1 segundo; 2 puntos de vida = 1 corazón.
 export const REGEN = { espera: 60, cada: 10, puntos: 1 }; // sin recibir daño por "espera" ticks, cura "puntos" cada "cada" ticks
-export const CRECER = { brazo_d: 80, brazo_i: 80, pierna_d: 80, pierna_i: 80, cabeza: 60, vientre: 90, torso: 30, vertical: 30, diagonal: 30 }; // ticks antes de que empiece a reconstruirse cada parte
+export const CRECER = { brazo_d: 80, brazo_i: 80, pierna_d: 80, pierna_i: 80, cabeza: 60, vientre: 90, pecho: 90, espalda: 90, mano_d: 60, mano_i: 60, pie_d: 60, pie_i: 60,
+  torso: 30, vertical: 30, diagonal: 30, reventar: 34, aplastado: 34, calcinado: 40 }; // ticks antes de que empiece a reconstruirse cada parte
 /** Lo que dura la reconstrucción: hueso, músculo y piel. Va junto con las animaciones "crece". */
 export const RECONSTRUIR = 26;
 export const RECONSTRUIR_TORSO = 44;
@@ -25,6 +26,11 @@ export const ORGANOS = {
   vertical: ["cerebro", "corazon", "pulmon", "intestino"],
   diagonal: ["corazon", "pulmon", "higado"],
 };
+/** Muertes especiales según lo que te mate. Pon false para volver a la normal. */
+export const MUERTES = { explosion: true, caida: true, fuego: true, columna: 0.5 }; // columna: probabilidad con golpes sin espada
+/** Criaturas a las que puedes arrancarles la cabeza, con su tono de piel (6 verde, 7 arena, 8 azul verdoso, 9 rosado). */
+export const AGARRABLES = { "minecraft:zombie": 6, "minecraft:zombie_villager_v2": 6, "minecraft:zombie_villager": 6, "minecraft:husk": 7, "minecraft:drowned": 8, "minecraft:zombie_pigman": 9 };
+export const AGARRE = { alcance: 3.5, cd: 60 };
 export const ACELERAR = { cura: 6, cd: 400 };
 export const BRAZAZO = { dano: 8, alcance: 18, velocidad: 1.2, cd: 40 };
 export const MAX_PARTES = 32; // partes tiradas al mismo tiempo

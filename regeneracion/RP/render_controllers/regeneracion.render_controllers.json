@@ -16,7 +16,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         }
       },
@@ -42,7 +47,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         }
       },
@@ -68,7 +78,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         }
       },
@@ -94,7 +109,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         },
         "textures": {
@@ -140,7 +160,16 @@
             "Geometry.torso",
             "Geometry.vertical",
             "Geometry.diagonal",
-            "Geometry.vientre"
+            "Geometry.vientre",
+            "Geometry.mano_d",
+            "Geometry.mano_i",
+            "Geometry.pie_d",
+            "Geometry.pie_i",
+            "Geometry.pecho",
+            "Geometry.espalda",
+            "Geometry.reventar",
+            "Geometry.calcinado",
+            "Geometry.aplastado"
           ]
         }
       },
@@ -174,7 +203,16 @@
             "Geometry.torso",
             "Geometry.vertical",
             "Geometry.diagonal",
-            "Geometry.vientre"
+            "Geometry.vientre",
+            "Geometry.mano_d",
+            "Geometry.mano_i",
+            "Geometry.pie_d",
+            "Geometry.pie_i",
+            "Geometry.pecho",
+            "Geometry.espalda",
+            "Geometry.reventar",
+            "Geometry.calcinado",
+            "Geometry.aplastado"
           ]
         },
         "textures": {
@@ -184,7 +222,11 @@
             "Texture.piel2",
             "Texture.piel3",
             "Texture.piel4",
-            "Texture.piel5"
+            "Texture.piel5",
+            "Texture.piel6",
+            "Texture.piel7",
+            "Texture.piel8",
+            "Texture.piel9"
           ]
         }
       },
@@ -218,7 +260,16 @@
             "Geometry.torso",
             "Geometry.vertical",
             "Geometry.diagonal",
-            "Geometry.vientre"
+            "Geometry.vientre",
+            "Geometry.mano_d",
+            "Geometry.mano_i",
+            "Geometry.pie_d",
+            "Geometry.pie_i",
+            "Geometry.pecho",
+            "Geometry.espalda",
+            "Geometry.reventar",
+            "Geometry.calcinado",
+            "Geometry.aplastado"
           ]
         },
         "textures": {
@@ -286,7 +337,16 @@
             "Geometry.torso",
             "Geometry.vertical",
             "Geometry.diagonal",
-            "Geometry.vientre"
+            "Geometry.vientre",
+            "Geometry.mano_d",
+            "Geometry.mano_i",
+            "Geometry.pie_d",
+            "Geometry.pie_i",
+            "Geometry.pecho",
+            "Geometry.espalda",
+            "Geometry.reventar",
+            "Geometry.calcinado",
+            "Geometry.aplastado"
           ]
         }
       },
@@ -315,7 +375,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         },
         "textures": {
@@ -325,7 +390,11 @@
             "Texture.piel2",
             "Texture.piel3",
             "Texture.piel4",
-            "Texture.piel5"
+            "Texture.piel5",
+            "Texture.piel6",
+            "Texture.piel7",
+            "Texture.piel8",
+            "Texture.piel9"
           ]
         }
       },
@@ -354,7 +423,12 @@
             "Geometry.cerebro",
             "Geometry.pulmon",
             "Geometry.higado",
-            "Geometry.intestino"
+            "Geometry.intestino",
+            "Geometry.columna",
+            "Geometry.columna_pie",
+            "Geometry.mano",
+            "Geometry.pie",
+            "Geometry.costillar"
           ]
         },
         "textures": {

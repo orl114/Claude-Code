@@ -15,6 +15,10 @@
         "piel3": "textures/entity/regeneracion/piel3",
         "piel4": "textures/entity/regeneracion/piel4",
         "piel5": "textures/entity/regeneracion/piel5",
+        "piel6": "textures/entity/regeneracion/piel6",
+        "piel7": "textures/entity/regeneracion/piel7",
+        "piel8": "textures/entity/regeneracion/piel8",
+        "piel9": "textures/entity/regeneracion/piel9",
         "tinte0": "textures/entity/regeneracion/tinte0",
         "tinte1": "textures/entity/regeneracion/tinte1",
         "tinte2": "textures/entity/regeneracion/tinte2",
@@ -44,12 +48,18 @@
         "cerebro": "geometry.regeneracion.cerebro",
         "pulmon": "geometry.regeneracion.pulmon",
         "higado": "geometry.regeneracion.higado",
-        "intestino": "geometry.regeneracion.intestino"
+        "intestino": "geometry.regeneracion.intestino",
+        "columna": "geometry.regeneracion.columna",
+        "columna_pie": "geometry.regeneracion.columna_pie",
+        "mano": "geometry.regeneracion.mano",
+        "pie": "geometry.regeneracion.pie",
+        "costillar": "geometry.regeneracion.costillar"
       },
       "animations": {
         "girar": "animation.regeneracion.parte"
       },
       "scripts": {
+        "scale": "query.property('regeneracion:mini') ? 0.72 : 1.0",
         "animate": [
           "girar"
         ]

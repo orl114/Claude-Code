@@ -15,6 +15,10 @@
         "piel3": "textures/entity/regeneracion/piel3",
         "piel4": "textures/entity/regeneracion/piel4",
         "piel5": "textures/entity/regeneracion/piel5",
+        "piel6": "textures/entity/regeneracion/piel6",
+        "piel7": "textures/entity/regeneracion/piel7",
+        "piel8": "textures/entity/regeneracion/piel8",
+        "piel9": "textures/entity/regeneracion/piel9",
         "tinte0": "textures/entity/regeneracion/tinte0",
         "tinte1": "textures/entity/regeneracion/tinte1",
         "tinte2": "textures/entity/regeneracion/tinte2",
@@ -41,7 +45,16 @@
         "torso": "geometry.regeneracion.herida_torso",
         "vertical": "geometry.regeneracion.herida_vertical",
         "diagonal": "geometry.regeneracion.herida_diagonal",
-        "vientre": "geometry.regeneracion.herida_vientre"
+        "vientre": "geometry.regeneracion.herida_vientre",
+        "mano_d": "geometry.regeneracion.herida_mano_d",
+        "mano_i": "geometry.regeneracion.herida_mano_i",
+        "pie_d": "geometry.regeneracion.herida_pie_d",
+        "pie_i": "geometry.regeneracion.herida_pie_i",
+        "pecho": "geometry.regeneracion.herida_pecho",
+        "espalda": "geometry.regeneracion.herida_espalda",
+        "reventar": "geometry.regeneracion.herida_reventar",
+        "calcinado": "geometry.regeneracion.herida_calcinado",
+        "aplastado": "geometry.regeneracion.herida_aplastado"
       },
       "animations": {
         "mover": "animation.regeneracion.herida",
@@ -61,7 +74,7 @@
           "variable.t = 0.0;"
         ],
         "pre_animation": [
-          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time * (query.property('regeneracion:parte') >= 5 ? 0.6 : 1.0) : 0.0;"
+          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time * (query.property('regeneracion:parte') >= 5 && query.property('regeneracion:parte') <= 7 || query.property('regeneracion:parte') >= 15 ? 0.6 : 1.0) : 0.0;"
         ]
       },
       "render_controllers": [

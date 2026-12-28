@@ -10,7 +10,7 @@
           "type": "int",
           "range": [
             0,
-            8
+            17
           ],
           "default": 0,
           "client_sync": true
@@ -20,11 +20,16 @@
           "default": false,
           "client_sync": true
         },
+        "regeneracion:mini": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
         "regeneracion:piel": {
           "type": "int",
           "range": [
             0,
-            5
+            9
           ],
           "default": 3,
           "client_sync": true

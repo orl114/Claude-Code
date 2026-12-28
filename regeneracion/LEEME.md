@@ -6,10 +6,14 @@ Las partes que caen usan la textura de Steve del propio juego; el mod no la incl
 ## Comandos (anfitrión u operador)
 
 - `/regeneracion:poder` y `/regeneracion:quitar`
-- `/regeneracion:arrancar <brazo_d|brazo_i|pierna_d|pierna_i|cabeza|torso|vertical|diagonal|vientre|organos|azar>`: para probar; `torso` corta por la cintura
+- `/regeneracion:arrancar <brazo_d|brazo_i|pierna_d|pierna_i|cabeza|torso|vertical|diagonal|vientre|pecho|espalda|mano_d|mano_i|pie_d|pie_i|columna|reventar|calcinado|aplastado|organos|azar>`: para probar; `torso` corta por la cintura
 - `/regeneracion:colores <piel> <camisa> <pantalon> <pelo>`: cambia a Steve por piel y ropa del color que elijas
 - `/regeneracion:steve`: vuelve a las partes de Steve
 - `/regeneracion:sangre <si|no>`: con `no` sale polvo claro
+
+## Arrancar la cabeza a un zombi
+
+Con el Pulso Vital en la mano, agáchate, apunta a un zombi a menos de 3.5 bloques y usa el ítem. No cambies de ranura.
 
 ## Editar
 

@@ -7,6 +7,18 @@
         "sounds/regeneracion/partir"
       ]
     },
+    "regeneracion.reventar": {
+      "category": "player",
+      "sounds": [
+        "sounds/regeneracion/reventar"
+      ]
+    },
+    "regeneracion.vertebras": {
+      "category": "player",
+      "sounds": [
+        "sounds/regeneracion/vertebras"
+      ]
+    },
     "regeneracion.arrancar": {
       "category": "player",
       "sounds": [
