@@ -1,9 +1,0 @@
-{
-  "resource_pack_name": "remiendos",
-  "texture_name": "atlas.items",
-  "texture_data": {
-    "remiendos:aguja": {
-      "textures": "textures/items/remiendos_aguja"
-    }
-  }
-}

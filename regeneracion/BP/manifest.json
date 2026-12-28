@@ -1,0 +1,54 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Regeneración (comportamiento)",
+    "description": "Pierde partes y vuelve a crecerlas. Contiene sangre.",
+    "uuid": "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b01",
+    "version": [
+      0,
+      2,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      10
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b02",
+      "version": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b03",
+      "version": [
+        0,
+        2,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b04",
+      "version": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.6.0"
+    }
+  ]
+}

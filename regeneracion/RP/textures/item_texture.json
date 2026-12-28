@@ -1,0 +1,9 @@
+{
+  "resource_pack_name": "regeneracion",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "regeneracion:pulso": {
+      "textures": "textures/items/regeneracion_pulso"
+    }
+  }
+}

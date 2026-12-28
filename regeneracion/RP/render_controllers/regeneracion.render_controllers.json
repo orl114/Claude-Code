@@ -1,0 +1,122 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.regeneracion.fijo": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "fijo": true
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    },
+    "controller.render.regeneracion.piel": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.piel0",
+            "Texture.piel1",
+            "Texture.piel2",
+            "Texture.piel3",
+            "Texture.piel4",
+            "Texture.piel5"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "piel": true
+        }
+      ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:piel')]"
+      ]
+    },
+    "controller.render.regeneracion.tinte": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.tinte0",
+            "Texture.tinte1",
+            "Texture.tinte2",
+            "Texture.tinte3",
+            "Texture.tinte4",
+            "Texture.tinte5",
+            "Texture.tinte6",
+            "Texture.tinte7",
+            "Texture.tinte8",
+            "Texture.tinte9",
+            "Texture.tinte10",
+            "Texture.tinte11",
+            "Texture.tinte12",
+            "Texture.tinte13",
+            "Texture.tinte14",
+            "Texture.tinte15"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "tinte": true
+        }
+      ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:color')]"
+      ]
+    }
+  }
+}

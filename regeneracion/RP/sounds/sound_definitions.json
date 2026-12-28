@@ -1,0 +1,23 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "regeneracion.arrancar": {
+      "category": "player",
+      "sounds": [
+        "sounds/regeneracion/arrancar"
+      ]
+    },
+    "regeneracion.crecer": {
+      "category": "player",
+      "sounds": [
+        "sounds/regeneracion/crecer"
+      ]
+    },
+    "regeneracion.acelerar": {
+      "category": "player",
+      "sounds": [
+        "sounds/regeneracion/acelerar"
+      ]
+    }
+  }
+}
