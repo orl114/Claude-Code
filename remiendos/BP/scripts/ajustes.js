@@ -1,0 +1,16 @@
+// Remiendos - Ajustes. 20 ticks = 1 segundo; 2 puntos de vida = 1 corazón.
+export const REGEN = { espera: 60, cada: 10, puntos: 1 }; // sin recibir daño por "espera" ticks, cura "puntos" cada "cada" ticks
+export const CRECER = { brazo_d: 240, brazo_i: 240, pierna_d: 240, pierna_i: 240, cabeza: 120 }; // ticks que tarda en volver cada parte
+export const PERDIDA = {
+  explosionFuerte: 14, // desde este daño, una explosión arranca dos partes
+  golpeFuerte: 9, probabilidadGolpe: 0.25, // golpes y proyectiles
+  caida: 7, // desde este daño de caída se pierde una pierna
+};
+export const INMORTAL = true; // false: los golpes mortales sí matan
+export const COLAPSO = 60; // ticks tirado después de un golpe mortal
+export const COSER = { cura: 6, cd: 400 };
+export const BRAZAZO = { dano: 8, alcance: 18, velocidad: 1.2, cd: 40 };
+export const MAX_PARTES = 24; // partes tiradas al mismo tiempo
+export const DURAN = 300; // ticks que permanecen en el suelo
+/** Criaturas que no sangran. */
+export const SIN_SANGRE = /skeleton|stray|bogged|parched|golem|blaze|breeze|vex|allay|slime|magma_cube|shulker|armor_stand|wither|creaking|ghast|item|minecart|boat|painting|crystal|doscielos:|remiendos:/;

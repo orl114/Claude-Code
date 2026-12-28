@@ -1,0 +1,392 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.remiendos.brazo_d.falta": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "rightArm": {
+          "scale": 0.0
+        }
+      }
+    },
+    "animation.remiendos.brazo_d.crece": {
+      "animation_length": 1.4,
+      "bones": {
+        "rightArm": {
+          "scale": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.35": [
+              0.35,
+              0.3,
+              0.35
+            ],
+            "0.6": [
+              0.3,
+              0.55,
+              0.3
+            ],
+            "0.95": [
+              0.8,
+              1.12,
+              0.8
+            ],
+            "1.15": [
+              1.15,
+              0.94,
+              1.15
+            ],
+            "1.4": [
+              1,
+              1,
+              1
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.6": [
+              0,
+              0,
+              9
+            ],
+            "0.8": [
+              0,
+              0,
+              -9
+            ],
+            "1.0": [
+              0,
+              0,
+              5
+            ],
+            "1.4": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.remiendos.brazo_i.falta": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "leftArm": {
+          "scale": 0.0
+        }
+      }
+    },
+    "animation.remiendos.brazo_i.crece": {
+      "animation_length": 1.4,
+      "bones": {
+        "leftArm": {
+          "scale": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.35": [
+              0.35,
+              0.3,
+              0.35
+            ],
+            "0.6": [
+              0.3,
+              0.55,
+              0.3
+            ],
+            "0.95": [
+              0.8,
+              1.12,
+              0.8
+            ],
+            "1.15": [
+              1.15,
+              0.94,
+              1.15
+            ],
+            "1.4": [
+              1,
+              1,
+              1
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.6": [
+              0,
+              0,
+              9
+            ],
+            "0.8": [
+              0,
+              0,
+              -9
+            ],
+            "1.0": [
+              0,
+              0,
+              5
+            ],
+            "1.4": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.remiendos.pierna_d.falta": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "rightLeg": {
+          "scale": 0.0
+        }
+      }
+    },
+    "animation.remiendos.pierna_d.crece": {
+      "animation_length": 1.4,
+      "bones": {
+        "rightLeg": {
+          "scale": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.35": [
+              0.35,
+              0.3,
+              0.35
+            ],
+            "0.6": [
+              0.3,
+              0.55,
+              0.3
+            ],
+            "0.95": [
+              0.8,
+              1.12,
+              0.8
+            ],
+            "1.15": [
+              1.15,
+              0.94,
+              1.15
+            ],
+            "1.4": [
+              1,
+              1,
+              1
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.6": [
+              0,
+              0,
+              9
+            ],
+            "0.8": [
+              0,
+              0,
+              -9
+            ],
+            "1.0": [
+              0,
+              0,
+              5
+            ],
+            "1.4": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.remiendos.pierna_i.falta": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "leftLeg": {
+          "scale": 0.0
+        }
+      }
+    },
+    "animation.remiendos.pierna_i.crece": {
+      "animation_length": 1.4,
+      "bones": {
+        "leftLeg": {
+          "scale": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.35": [
+              0.35,
+              0.3,
+              0.35
+            ],
+            "0.6": [
+              0.3,
+              0.55,
+              0.3
+            ],
+            "0.95": [
+              0.8,
+              1.12,
+              0.8
+            ],
+            "1.15": [
+              1.15,
+              0.94,
+              1.15
+            ],
+            "1.4": [
+              1,
+              1,
+              1
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.6": [
+              0,
+              0,
+              9
+            ],
+            "0.8": [
+              0,
+              0,
+              -9
+            ],
+            "1.0": [
+              0,
+              0,
+              5
+            ],
+            "1.4": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.remiendos.cabeza.falta": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "head": {
+          "scale": 0.0
+        }
+      }
+    },
+    "animation.remiendos.cabeza.crece": {
+      "animation_length": 1.4,
+      "bones": {
+        "head": {
+          "scale": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.35": [
+              0.35,
+              0.3,
+              0.35
+            ],
+            "0.6": [
+              0.3,
+              0.55,
+              0.3
+            ],
+            "0.95": [
+              0.8,
+              1.12,
+              0.8
+            ],
+            "1.15": [
+              1.15,
+              0.94,
+              1.15
+            ],
+            "1.4": [
+              1,
+              1,
+              1
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.6": [
+              0,
+              0,
+              9
+            ],
+            "0.8": [
+              0,
+              0,
+              -9
+            ],
+            "1.0": [
+              0,
+              0,
+              5
+            ],
+            "1.4": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.remiendos.parte": {
+      "loop": true,
+      "bones": {
+        "parte": {
+          "rotation": [
+            0,
+            "query.is_on_ground ? 0.0 : query.life_time * 500.0",
+            "query.is_on_ground ? 0.0 : query.life_time * 760.0"
+          ]
+        }
+      }
+    }
+  }
+}

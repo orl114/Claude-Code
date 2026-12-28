@@ -1,0 +1,23 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "remiendos.arrancar": {
+      "category": "player",
+      "sounds": [
+        "sounds/remiendos/arrancar"
+      ]
+    },
+    "remiendos.crecer": {
+      "category": "player",
+      "sounds": [
+        "sounds/remiendos/crecer"
+      ]
+    },
+    "remiendos.coser": {
+      "category": "player",
+      "sounds": [
+        "sounds/remiendos/coser"
+      ]
+    }
+  }
+}
