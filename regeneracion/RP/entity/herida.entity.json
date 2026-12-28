@@ -14,7 +14,8 @@
         "brazo_i": "geometry.regeneracion.herida_brazo_i",
         "pierna_d": "geometry.regeneracion.herida_pierna_d",
         "pierna_i": "geometry.regeneracion.herida_pierna_i",
-        "cabeza": "geometry.regeneracion.herida_cabeza"
+        "cabeza": "geometry.regeneracion.herida_cabeza",
+        "torso": "geometry.regeneracion.herida_torso"
       },
       "animations": {
         "mover": "animation.regeneracion.herida"
@@ -28,7 +29,7 @@
           "variable.t = 0.0;"
         ],
         "pre_animation": [
-          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time : 0.0;"
+          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time * (query.property('regeneracion:parte') == 5 ? 0.6 : 1.0) : 0.0;"
         ]
       },
       "render_controllers": [

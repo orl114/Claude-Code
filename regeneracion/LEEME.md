@@ -6,7 +6,7 @@ Las partes que caen usan la textura de Steve del propio juego; el mod no la incl
 ## Comandos (anfitrión u operador)
 
 - `/regeneracion:poder` y `/regeneracion:quitar`
-- `/regeneracion:arrancar <brazo_d|brazo_i|pierna_d|pierna_i|cabeza|azar>`: para probar
+- `/regeneracion:arrancar <brazo_d|brazo_i|pierna_d|pierna_i|cabeza|torso|azar>`: para probar; `torso` te parte a la mitad
 - `/regeneracion:colores <piel> <camisa> <pantalon> <pelo>`: cambia a Steve por piel y ropa del color que elijas
 - `/regeneracion:steve`: vuelve a las partes de Steve
 - `/regeneracion:sangre <si|no>`: con `no` sale polvo claro

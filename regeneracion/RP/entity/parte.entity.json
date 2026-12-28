@@ -36,7 +36,8 @@
         "brazo": "geometry.regeneracion.brazo",
         "pierna": "geometry.regeneracion.pierna",
         "cabeza": "geometry.regeneracion.cabeza",
-        "trozo": "geometry.regeneracion.trozo"
+        "trozo": "geometry.regeneracion.trozo",
+        "mitad": "geometry.regeneracion.mitad"
       },
       "animations": {
         "girar": "animation.regeneracion.parte"
@@ -50,6 +51,7 @@
         "controller.render.regeneracion.piel",
         "controller.render.regeneracion.tinte",
         "controller.render.regeneracion.steve",
+        "controller.render.regeneracion.rasgos",
         "controller.render.regeneracion.fijo"
       ]
     }

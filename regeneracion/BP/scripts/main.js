@@ -3,7 +3,7 @@ import {
   world, system, Player, ItemStack, ItemLockMode, InputPermissionCategory,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
-import { REGEN, CRECER, RECONSTRUIR, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
+import { REGEN, CRECER, RECONSTRUIR, RECONSTRUIR_TORSO, ARMA_QUE_PARTE, CON_ESPADA, CAMARA_AL_PARTIRTE, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
 
 const NS = "regeneracion:";
 const PULSO = NS + "pulso";
@@ -14,11 +14,14 @@ const PARTES = {
   pierna_d: { n: 2, tipo: 1, lado: 0.13, alto: 0.75, nombre: "pierna derecha" },
   pierna_i: { n: 3, tipo: 1, lado: -0.13, alto: 0.75, nombre: "pierna izquierda" },
   cabeza: { n: 4, tipo: 2, lado: 0, alto: 1.5, nombre: "cabeza" },
+  torso: { n: 5, tipo: 4, lado: 0, alto: 0.78, nombre: "torso" },
 };
 const PIELES = ["muy_clara", "clara", "media", "morena", "oscura", "muy_oscura"];
 const COLORES = ["blanco", "gris_claro", "gris", "negro", "cafe", "rojo", "naranja", "amarillo", "lima", "verde", "cian", "celeste", "azul", "morado", "magenta", "rosa"];
 /** Colores de las partes que caen; cada jugador puede cambiar los suyos. */
 const ASPECTO = { piel: 3, camisa: 1, pantalon: 2, pelo: 3 };
+const ARRIBA = ["brazo_d", "brazo_i", "cabeza"]; // lo que se va junto con el torso
+const SUELTAS = Object.keys(PARTES).filter((x) => x !== "torso");
 const EXPLOSION = new Set(["entityExplosion", "blockExplosion"]);
 const SIN_REMEDIO = new Set(["void", "none", "selfDestruct", "override"]); // el vacío y /kill siempre matan
 
@@ -67,7 +70,7 @@ function aspecto(p) {
 /** Piel y color de tela (o de pelo) que lleva cada tipo de parte. */
 function tinte(p, tipo) {
   const a = aspecto(p);
-  return { steve: a.steve === true, piel: a.piel, color: [a.camisa, a.pantalon, a.pelo][tipo] };
+  return { steve: a.steve === true, piel: a.piel, color: [a.camisa, a.pantalon, a.pelo, 0, a.camisa][tipo] };
 }
 function soltarParte(dim, pos, tipo, impulso, colores) {
   while (tiradas.length >= MAX_PARTES) intentar(() => tiradas.shift()?.ent.remove());
@@ -89,8 +92,8 @@ function animar(p, parte, cual) {
 
 function arrancar(p, parte, volar = true) {
   const e = estado(p);
-  if (e.perdidas.has(parte)) return false;
-  e.perdidas.set(parte, { vuelve: ahora + CRECER[parte] });
+  if (e.perdidas.has(parte) || (e.perdidas.has("torso") && ARRIBA.includes(parte))) return false;
+  e.perdidas.set(parte, { vuelve: ahora + CRECER[parte], nace: ahora });
   animar(p, parte, "falta");
   const pos = corte(p, parte);
   sangrar(p.dimension, pos, 5);
@@ -101,6 +104,29 @@ function arrancar(p, parte, volar = true) {
   if (gore) for (let i = 0; i < 2; i++) soltarParte(p.dimension, pos, 3, { x: (Math.random() - 0.5) * 0.6, y: 0.2 + Math.random() * 0.25, z: (Math.random() - 0.5) * 0.6 });
   permisos(p);
   return true;
+}
+
+/** Corte por la cintura: la mitad de arriba cae y las piernas se quedan de pie. */
+function partir(p, empuje) {
+  const e = estado(p);
+  if (e.perdidas.has("torso")) return;
+  for (const x of ARRIBA) {
+    const d = e.perdidas.get(x);
+    if (!d) continue;
+    quitarHerida(d);
+    e.perdidas.delete(x);
+    animar(p, x, "listo");
+  }
+  e.perdidas.set("torso", { vuelve: ahora + CRECER.torso, nace: ahora });
+  animar(p, "torso", "falta");
+  const dim = p.dimension;
+  const pos = corte(p, "torso");
+  soltarParte(dim, mas(pos, 0, 0.35, 0), 4, { x: empuje.x * 0.35, y: 0.28, z: empuje.z * 0.35 }, tinte(p, 4));
+  if (gore) for (let i = 0; i < 5; i++) soltarParte(dim, pos, 3, { x: (Math.random() - 0.5) * 0.7, y: 0.2 + Math.random() * 0.3, z: (Math.random() - 0.5) * 0.7 });
+  for (let i = 0; i < 4; i++) { sangrar(dim, mas(pos, 0, i * 0.15, 0), 5); manchar(dim, mas(pos, (Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4)); }
+  if (gore) for (let i = -3; i <= 3; i++) particula(dim, "tajo", mas(pos, i * 0.14, 0, 0));
+  sonido(dim, "regeneracion.partir", pos);
+  if (CAMARA_AL_PARTIRTE) { intentar(() => p.camera.setCamera("minecraft:third_person")); e.camara = ahora + CRECER.torso + RECONSTRUIR_TORSO + 6; }
 }
 
 // ---------- Herida en el cuerpo ----------
@@ -127,7 +153,7 @@ function moverHeridas(p, e) {
 }
 function quitarHerida(d) { intentar(() => d.herida?.remove()); d.herida = undefined; }
 
-function arrancarAlAzar(p, n, opciones = Object.keys(PARTES)) {
+function arrancarAlAzar(p, n, opciones = SUELTAS) {
   const e = estado(p);
   const nombres = [];
   for (; n > 0; n--) {
@@ -149,10 +175,10 @@ function crecer(p, parte, d) {
 function seguirCreciendo(p, parte, d) {
   const n = ahora - d.crece;
   const pos = corte(p, parte);
-  const largo = Math.min(1, n / 18) * 0.65 * (parte === "cabeza" ? -0.7 : 1);
+  const largo = parte === "torso" ? -Math.min(1, n / 30) * 1.05 : Math.min(1, n / 18) * 0.65 * (parte === "cabeza" ? -0.7 : 1);
   if (n % 2 === 0) particula(p.dimension, "vapor", mas(pos, 0, -largo, 0));
   if (n % 4 === 0) { particula(p.dimension, "brote", mas(pos, 0, -largo, 0)); sangrar(p.dimension, mas(pos, 0, -largo, 0), 1); }
-  if (n < RECONSTRUIR) return;
+  if (n < (parte === "torso" ? RECONSTRUIR_TORSO : RECONSTRUIR)) return;
   quitarHerida(d);
   estado(p).perdidas.delete(parte);
   for (let i = 0; i < 3; i++) particula(p.dimension, "vapor", mas(pos, 0, -largo * i / 2, 0));
@@ -178,17 +204,35 @@ function efectos(p) {
 // ---------- Daño ----------
 const vida = (p) => p.getComponent("minecraft:health");
 
-function colapsar(p) {
+function colapsar(p, tiempo = COLAPSO, texto = "§cEso debió matarte") {
   const e = estado(p);
-  e.colapso = ahora + COLAPSO;
+  e.colapso = ahora + tiempo;
   e.herido = ahora;
   intentar(() => vida(p)?.setCurrentValue(2));
-  intentar(() => p.addEffect("resistance", COLAPSO + 20, { amplifier: 4, showParticles: false }));
+  intentar(() => p.addEffect("resistance", tiempo + 20, { amplifier: 4, showParticles: false }));
   intentar(() => p.extinguishFire(true));
   permisos(p);
   for (let i = 0; i < 3; i++) sangrar(p.dimension, mas(p.location, 0, 0.5 + i * 0.4, 0), 5);
   manchar(p.dimension, p.location);
-  intentar(() => p.onScreenDisplay.setTitle("§cEso debió matarte", { subtitle: "§7Tu cuerpo se está rearmando", fadeInDuration: 2, stayDuration: COLAPSO - 20, fadeOutDuration: 10 }));
+  intentar(() => p.onScreenDisplay.setTitle(texto, { subtitle: "§7Tu cuerpo se está rearmando", fadeInDuration: 2, stayDuration: tiempo - 20, fadeOutDuration: 10 }));
+}
+
+/** Dice si quien ataca lleva espada. */
+function traeEspada(quien) {
+  if (!quien?.isValid) return false;
+  const arma = intentar(() => /** @type {any} */ (quien.getComponent("minecraft:equippable"))?.getEquipment("Mainhand")?.typeId)
+    ?? intentar(() => { const c = quien instanceof Player ? quien.getComponent("minecraft:inventory")?.container : undefined; return c?.getItem(/** @type {any} */ (quien).selectedSlotIndex)?.typeId; });
+  return arma ? ARMA_QUE_PARTE.test(arma) : CON_ESPADA.test(quien.typeId);
+}
+/** Hacia dónde sale volando la mitad de arriba. */
+function desde(p, quien) {
+  const a = quien?.isValid ? { x: p.location.x - quien.location.x, z: p.location.z - quien.location.z } : { x: Math.random() - 0.5, z: Math.random() - 0.5 };
+  const l = Math.hypot(a.x, a.z) || 1;
+  return { x: a.x / l, z: a.z / l };
+}
+function partirYCaer(p, empuje) {
+  partir(p, empuje);
+  colapsar(p, CRECER.torso + RECONSTRUIR_TORSO + 6, "§cTe partieron a la mitad");
 }
 
 world.beforeEvents.entityHurt.subscribe((ev) => {
@@ -199,9 +243,13 @@ world.beforeEvents.entityHurt.subscribe((ev) => {
   if (SIN_REMEDIO.has(cause)) return;
   const mortal = INMORTAL && damage >= (vida(p)?.currentValue ?? 20);
   if (mortal) ev.cancel = true;
+  const quien = ev.damageSource.damagingEntity;
+  const mitad = mortal && cause === "entityAttack" && traeEspada(quien);
+  const empuje = mitad ? desde(p, quien) : undefined;
   system.run(() => {
     if (!p.isValid) return;
     estado(p).herido = ahora;
+    if (empuje) { partirYCaer(p, empuje); return; }
     if (EXPLOSION.has(cause)) arrancarAlAzar(p, damage >= PERDIDA.explosionFuerte || mortal ? 2 : 1);
     else if (cause === "fall" && damage >= PERDIDA.caida) arrancarAlAzar(p, mortal ? 2 : 1, ["pierna_d", "pierna_i"]);
     else if (mortal || (["entityAttack", "projectile", "maceSmash", "ramAttack"].includes(cause) && damage >= PERDIDA.golpeFuerte && Math.random() < PERDIDA.probabilidadGolpe)) arrancarAlAzar(p, 1);
@@ -217,7 +265,12 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity: e, damage }) => {
 });
 
 world.afterEvents.entityDie.subscribe(({ deadEntity: e, damageSource }) => {
-  if (e instanceof Player) { restaurar(e); return; }
+  if (e instanceof Player) {
+    // Con INMORTAL en false, la espada también deja las dos mitades
+    if (activo(e) && traeEspada(damageSource.damagingEntity)) soltarParte(e.dimension, corte(e, "torso"), 4, { x: 0, y: 0.25, z: 0 }, tinte(e, 4));
+    restaurar(e);
+    return;
+  }
   if (!EXPLOSION.has(String(damageSource.cause)) || !gore) return;
   intentar(() => {
     if (SIN_SANGRE.test(e.typeId)) return;
@@ -301,6 +354,7 @@ function restaurar(p) {
   const e = estado(p);
   for (const [x, d] of e.perdidas) { quitarHerida(d); animar(p, x, "crece"); }
   e.perdidas.clear();
+  if (e.camara) { e.camara = 0; intentar(() => p.camera.clear()); }
   e.colapso = 0;
   permisos(p);
 }
@@ -313,17 +367,21 @@ system.runInterval(() => {
     const { ent } = tiradas.shift();
     intentar(() => { sangrar(ent.dimension, ent.location, 1); ent.remove(); });
   }
+  // Las partes dejan un rastro mientras vuelan
+  if (ahora % 3 === 0) for (const { ent, nace } of tiradas) if (ahora - nace < 18) intentar(() => sangrar(ent.dimension, ent.location, 1));
   for (const p of world.getAllPlayers()) {
     if (!p.isValid) continue;
     if (ahora % 20 === 0) intentar(() => revisarItem(p));
     if (!activo(p)) continue;
     const e = estado(p);
+    if (e.camara && ahora >= e.camara) { e.camara = 0; intentar(() => p.camera.clear()); }
     if (e.colapso && ahora >= e.colapso) { e.colapso = 0; permisos(p); }
     moverHeridas(p, e);
     for (const [x, d] of e.perdidas) {
       if (d.crece) { seguirCreciendo(p, x, d); continue; }
       if (ahora >= d.vuelve) { crecer(p, x, d); continue; }
-      if (ahora % 12 === 0) sangrar(p.dimension, corte(p, x), 1);
+      const reciente = ahora - d.nace < 40;
+      if (ahora % (reciente ? 5 : 12) === 0) sangrar(p.dimension, corte(p, x), reciente ? 2 : 1); // al principio sale a chorros
       if (ahora % 40 === 0) { animar(p, x, "falta"); manchar(p.dimension, corte(p, x)); } // para quien acaba de llegar
     }
     if (ahora % 10 === 0) efectos(p);
@@ -338,7 +396,7 @@ world.beforeEvents.playerLeave.subscribe(({ player }) => { const { id } = player
   for (const d of estados.get(id)?.perdidas.values() ?? []) quitarHerida(d);
   estados.delete(id);
 }); });
-world.afterEvents.playerSpawn.subscribe(({ player }) => { if (activo(player)) permisos(player); });
+world.afterEvents.playerSpawn.subscribe(({ player }) => { if (activo(player)) { permisos(player); intentar(() => player.camera.clear()); } });
 world.afterEvents.worldLoad.subscribe(() => { gore = world.getDynamicProperty(NS + "gore") !== false; });
 
 // ---------- Comandos ----------
@@ -364,7 +422,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   reg.registerEnum(NS + "parte", [...Object.keys(PARTES), "azar"]);
   reg.registerCommand({
     ...base, name: NS + "arrancar", description: "Pierde una parte, para probar", mandatoryParameters: [{ name: NS + "parte", type: CustomCommandParamType.Enum }],
-  }, (o, x) => jugador(o, (p) => { if (activo(p)) { if (x === "azar") arrancarAlAzar(p, 1); else arrancar(p, x); } else p.sendMessage("Primero usa /regeneracion:poder"); }));
+  }, (o, x) => jugador(o, (p) => { if (activo(p)) { if (x === "azar") arrancarAlAzar(p, 1); else if (x === "torso") partirYCaer(p, desde(p, undefined)); else arrancar(p, x); } else p.sendMessage("Primero usa /regeneracion:poder"); }));
   reg.registerEnum(NS + "piel", PIELES);
   for (const x of ["camisa", "pantalon", "pelo"]) reg.registerEnum(NS + x, COLORES);
   reg.registerCommand({

@@ -8,7 +8,8 @@
             "Geometry.brazo",
             "Geometry.pierna",
             "Geometry.cabeza",
-            "Geometry.trozo"
+            "Geometry.trozo",
+            "Geometry.mitad"
           ]
         }
       },
@@ -37,7 +38,8 @@
             "Geometry.brazo",
             "Geometry.pierna",
             "Geometry.cabeza",
-            "Geometry.trozo"
+            "Geometry.trozo",
+            "Geometry.mitad"
           ]
         }
       },
@@ -59,6 +61,36 @@
         "Texture.steve"
       ]
     },
+    "controller.render.regeneracion.rasgos": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo",
+            "Geometry.mitad"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "rasgos": "!query.property('regeneracion:steve')"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    },
     "controller.render.regeneracion.herida": {
       "arrays": {
         "geometries": {
@@ -67,7 +99,8 @@
             "Geometry.brazo_i",
             "Geometry.pierna_d",
             "Geometry.pierna_i",
-            "Geometry.cabeza"
+            "Geometry.cabeza",
+            "Geometry.torso"
           ]
         }
       },
@@ -88,7 +121,8 @@
             "Geometry.brazo",
             "Geometry.pierna",
             "Geometry.cabeza",
-            "Geometry.trozo"
+            "Geometry.trozo",
+            "Geometry.mitad"
           ]
         },
         "textures": {
@@ -127,7 +161,8 @@
             "Geometry.brazo",
             "Geometry.pierna",
             "Geometry.cabeza",
-            "Geometry.trozo"
+            "Geometry.trozo",
+            "Geometry.mitad"
           ]
         },
         "textures": {
