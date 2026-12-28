@@ -8,6 +8,7 @@
       },
       "textures": {
         "default": "textures/entity/regeneracion/fijo",
+        "steve": "textures/entity/steve",
         "piel0": "textures/entity/regeneracion/piel0",
         "piel1": "textures/entity/regeneracion/piel1",
         "piel2": "textures/entity/regeneracion/piel2",
@@ -48,6 +49,7 @@
       "render_controllers": [
         "controller.render.regeneracion.piel",
         "controller.render.regeneracion.tinte",
+        "controller.render.regeneracion.steve",
         "controller.render.regeneracion.fijo"
       ]
     }

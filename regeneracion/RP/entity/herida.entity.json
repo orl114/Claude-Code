@@ -1,0 +1,39 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "regeneracion:herida",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/regeneracion/fijo"
+      },
+      "geometry": {
+        "brazo_d": "geometry.regeneracion.herida_brazo_d",
+        "brazo_i": "geometry.regeneracion.herida_brazo_i",
+        "pierna_d": "geometry.regeneracion.herida_pierna_d",
+        "pierna_i": "geometry.regeneracion.herida_pierna_i",
+        "cabeza": "geometry.regeneracion.herida_cabeza"
+      },
+      "animations": {
+        "mover": "animation.regeneracion.herida"
+      },
+      "scripts": {
+        "scale": "0.9375",
+        "animate": [
+          "mover"
+        ],
+        "initialize": [
+          "variable.t = 0.0;"
+        ],
+        "pre_animation": [
+          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time : 0.0;"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.regeneracion.herida"
+      ]
+    }
+  }
+}

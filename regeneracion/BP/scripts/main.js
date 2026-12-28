@@ -3,17 +3,17 @@ import {
   world, system, Player, ItemStack, ItemLockMode, InputPermissionCategory,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
-import { REGEN, CRECER, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
+import { REGEN, CRECER, RECONSTRUIR, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
 
 const NS = "regeneracion:";
 const PULSO = NS + "pulso";
-/** tipo: modelo de la parte; lado: metros a la derecha; alto: altura del corte. */
+/** n: herida en el cuerpo; tipo: modelo de la parte; lado: metros a la derecha; alto: altura del corte. */
 const PARTES = {
-  brazo_d: { tipo: 0, lado: 0.35, alto: 1.35, nombre: "brazo derecho" },
-  brazo_i: { tipo: 0, lado: -0.35, alto: 1.35, nombre: "brazo izquierdo" },
-  pierna_d: { tipo: 1, lado: 0.13, alto: 0.75, nombre: "pierna derecha" },
-  pierna_i: { tipo: 1, lado: -0.13, alto: 0.75, nombre: "pierna izquierda" },
-  cabeza: { tipo: 2, lado: 0, alto: 1.5, nombre: "cabeza" },
+  brazo_d: { n: 0, tipo: 0, lado: 0.35, alto: 1.35, nombre: "brazo derecho" },
+  brazo_i: { n: 1, tipo: 0, lado: -0.35, alto: 1.35, nombre: "brazo izquierdo" },
+  pierna_d: { n: 2, tipo: 1, lado: 0.13, alto: 0.75, nombre: "pierna derecha" },
+  pierna_i: { n: 3, tipo: 1, lado: -0.13, alto: 0.75, nombre: "pierna izquierda" },
+  cabeza: { n: 4, tipo: 2, lado: 0, alto: 1.5, nombre: "cabeza" },
 };
 const PIELES = ["muy_clara", "clara", "media", "morena", "oscura", "muy_oscura"];
 const COLORES = ["blanco", "gris_claro", "gris", "negro", "cafe", "rojo", "naranja", "amarillo", "lima", "verde", "cian", "celeste", "azul", "morado", "magenta", "rosa"];
@@ -39,7 +39,7 @@ const sonido = (dim, id, pos, pitch = 1, volume = 1) => intentar(() => dim.playS
 
 function estado(p) {
   let e = estados.get(p.id);
-  if (!e) { e = { perdidas: new Map(), herido: -999, colapso: 0, cd: {} }; estados.set(p.id, e); }
+  if (!e) { e = { perdidas: new Map(), herido: -999, colapso: 0, cd: {}, cuerpo: p.getRotation().y }; estados.set(p.id, e); }
   return e;
 }
 
@@ -55,19 +55,19 @@ function manchar(dim, pos) {
 }
 function corte(p, parte) {
   const { lado, alto } = PARTES[parte];
-  const g = (p.getRotation().y * Math.PI) / 180;
+  const g = (estado(p).cuerpo * Math.PI) / 180;
   return mas(p.location, -Math.cos(g) * lado, p.isSneaking ? alto - 0.25 : alto, -Math.sin(g) * lado);
 }
 
 // ---------- Partes ----------
 function aspecto(p) {
   const texto = p.getDynamicProperty(NS + "aspecto");
-  return typeof texto === "string" ? { ...ASPECTO, ...JSON.parse(texto) } : ASPECTO;
+  return typeof texto === "string" ? { ...ASPECTO, ...JSON.parse(texto) } : { ...ASPECTO, steve: true };
 }
 /** Piel y color de tela (o de pelo) que lleva cada tipo de parte. */
 function tinte(p, tipo) {
   const a = aspecto(p);
-  return { piel: a.piel, color: [a.camisa, a.pantalon, a.pelo][tipo] };
+  return { steve: a.steve === true, piel: a.piel, color: [a.camisa, a.pantalon, a.pelo][tipo] };
 }
 function soltarParte(dim, pos, tipo, impulso, colores) {
   while (tiradas.length >= MAX_PARTES) intentar(() => tiradas.shift()?.ent.remove());
@@ -75,7 +75,7 @@ function soltarParte(dim, pos, tipo, impulso, colores) {
   if (!ent) return undefined;
   intentar(() => {
     ent.setProperty(NS + "tipo", tipo);
-    if (colores) { ent.setProperty(NS + "piel", colores.piel); ent.setProperty(NS + "color", colores.color); }
+    if (colores) { ent.setProperty(NS + "steve", colores.steve); ent.setProperty(NS + "piel", colores.piel); ent.setProperty(NS + "color", colores.color); }
   });
   if (impulso) intentar(() => ent.applyImpulse(impulso));
   tiradas.push({ ent, nace: ahora });
@@ -97,9 +97,36 @@ function arrancar(p, parte, volar = true) {
   manchar(p.dimension, pos);
   sonido(p.dimension, "regeneracion.arrancar", pos, 0.9 + Math.random() * 0.3);
   if (volar) soltarParte(p.dimension, pos, PARTES[parte].tipo, { x: (Math.random() - 0.5) * 0.7, y: 0.35 + Math.random() * 0.25, z: (Math.random() - 0.5) * 0.7 }, tinte(p, PARTES[parte].tipo));
+  // Pedazos sueltos alrededor del corte
+  if (gore) for (let i = 0; i < 2; i++) soltarParte(p.dimension, pos, 3, { x: (Math.random() - 0.5) * 0.6, y: 0.2 + Math.random() * 0.25, z: (Math.random() - 0.5) * 0.6 });
   permisos(p);
   return true;
 }
+
+// ---------- Herida en el cuerpo ----------
+/** Calcula hacia dónde mira el torso: sigue a la cabeza al caminar y hasta 50 grados al estar quieto. */
+function girarCuerpo(p, e) {
+  const v = p.getVelocity();
+  const falta = ((p.getRotation().y - e.cuerpo + 540) % 360) - 180;
+  if (Math.hypot(v.x, v.z) > 0.03) e.cuerpo += falta * 0.4;
+  else if (Math.abs(falta) > 50) e.cuerpo += falta - Math.sign(falta) * 50;
+  return v;
+}
+function moverHeridas(p, e) {
+  const v = girarCuerpo(p, e);
+  const pos = mas(p.location, v.x * 1.5, v.y - (p.isSneaking ? 0.15 : 0), v.z * 1.5);
+  for (const [parte, d] of e.perdidas) {
+    if (!gore) { quitarHerida(d); continue; }
+    if (d.herida && (!d.herida.isValid || d.herida.dimension.id !== p.dimension.id)) quitarHerida(d);
+    if (!d.herida) {
+      d.herida = intentar(() => p.dimension.spawnEntity(NS + "herida", pos));
+      intentar(() => { d.herida.setProperty(NS + "parte", PARTES[parte].n); if (d.crece) d.herida.setProperty(NS + "crece", true); });
+    }
+    intentar(() => d.herida?.teleport(pos, { rotation: { x: 0, y: e.cuerpo } }));
+  }
+}
+function quitarHerida(d) { intentar(() => d.herida?.remove()); d.herida = undefined; }
+
 function arrancarAlAzar(p, n, opciones = Object.keys(PARTES)) {
   const e = estado(p);
   const nombres = [];
@@ -112,13 +139,23 @@ function arrancarAlAzar(p, n, opciones = Object.keys(PARTES)) {
   }
   if (nombres.length) intentar(() => p.onScreenDisplay.setActionBar(`§cPerdiste: ${nombres.join(" y ")}`));
 }
-function crecer(p, parte) {
-  estado(p).perdidas.delete(parte);
+/** Empieza la reconstrucción: el hueso sale disparado, el músculo lo envuelve y la piel lo cubre. */
+function crecer(p, parte, d) {
+  d.crece = ahora;
   animar(p, parte, "crece");
+  intentar(() => d.herida?.setProperty(NS + "crece", true));
+  sonido(p.dimension, "regeneracion.crecer", corte(p, parte), 0.95 + Math.random() * 0.1);
+}
+function seguirCreciendo(p, parte, d) {
+  const n = ahora - d.crece;
   const pos = corte(p, parte);
-  particula(p.dimension, "brote", pos);
-  sangrar(p.dimension, pos, 1);
-  sonido(p.dimension, "regeneracion.crecer", pos, 0.9 + Math.random() * 0.2);
+  const largo = Math.min(1, n / 18) * 0.65 * (parte === "cabeza" ? -0.7 : 1);
+  if (n % 2 === 0) particula(p.dimension, "vapor", mas(pos, 0, -largo, 0));
+  if (n % 4 === 0) { particula(p.dimension, "brote", mas(pos, 0, -largo, 0)); sangrar(p.dimension, mas(pos, 0, -largo, 0), 1); }
+  if (n < RECONSTRUIR) return;
+  quitarHerida(d);
+  estado(p).perdidas.delete(parte);
+  for (let i = 0; i < 3; i++) particula(p.dimension, "vapor", mas(pos, 0, -largo * i / 2, 0));
   permisos(p);
 }
 /** Sin las dos piernas no se puede saltar; durante el colapso, tampoco caminar. */
@@ -202,7 +239,7 @@ world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
   if (falta > 0) { p.onScreenDisplay.setActionBar(`§7Espera ${(falta / 20).toFixed(1)} s`); return; }
   if (clave === "acelerar") {
     e.cd.acelerar = ahora + ACELERAR.cd;
-    for (const x of e.perdidas.values()) x.vuelve = Math.min(x.vuelve, ahora + 20);
+    for (const x of e.perdidas.values()) x.vuelve = Math.min(x.vuelve, ahora + 1);
     const v = vida(p);
     if (v) v.setCurrentValue(Math.min(v.effectiveMax, v.currentValue + ACELERAR.cura));
     for (let i = 0; i < 4; i++) particula(p.dimension, "brote", mas(p.location, 0, 0.4 + i * 0.4, 0));
@@ -262,7 +299,7 @@ function revisarItem(p) {
 
 function restaurar(p) {
   const e = estado(p);
-  for (const x of e.perdidas.keys()) animar(p, x, "crece");
+  for (const [x, d] of e.perdidas) { quitarHerida(d); animar(p, x, "crece"); }
   e.perdidas.clear();
   e.colapso = 0;
   permisos(p);
@@ -282,8 +319,10 @@ system.runInterval(() => {
     if (!activo(p)) continue;
     const e = estado(p);
     if (e.colapso && ahora >= e.colapso) { e.colapso = 0; permisos(p); }
+    moverHeridas(p, e);
     for (const [x, d] of e.perdidas) {
-      if (ahora >= d.vuelve) { crecer(p, x); continue; }
+      if (d.crece) { seguirCreciendo(p, x, d); continue; }
+      if (ahora >= d.vuelve) { crecer(p, x, d); continue; }
       if (ahora % 12 === 0) sangrar(p.dimension, corte(p, x), 1);
       if (ahora % 40 === 0) { animar(p, x, "falta"); manchar(p.dimension, corte(p, x)); } // para quien acaba de llegar
     }
@@ -295,7 +334,10 @@ system.runInterval(() => {
   }
 }, 1);
 
-world.beforeEvents.playerLeave.subscribe(({ player }) => { const { id } = player; system.run(() => estados.delete(id)); });
+world.beforeEvents.playerLeave.subscribe(({ player }) => { const { id } = player; system.run(() => {
+  for (const d of estados.get(id)?.perdidas.values() ?? []) quitarHerida(d);
+  estados.delete(id);
+}); });
 world.afterEvents.playerSpawn.subscribe(({ player }) => { if (activo(player)) permisos(player); });
 world.afterEvents.worldLoad.subscribe(() => { gore = world.getDynamicProperty(NS + "gore") !== false; });
 
@@ -311,7 +353,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   reg.registerCommand({ ...base, name: NS + "poder", description: "Activa la regeneración" }, (o) => jugador(o, (p) => {
     p.setDynamicProperty(NS + "activo", true);
     revisarItem(p);
-    p.sendMessage("§eRegeneración activada.§r\n§7Pulso Vital: usar = regenerarte al instante; agachado + usar = lanzar un brazo.\nElige los colores de tu personaje con /regeneracion:colores");
+    p.sendMessage("§eRegeneración activada.§r\n§7Pulso Vital: usar = regenerarte al instante; agachado + usar = lanzar un brazo.\nLas partes que caen se ven como Steve; cámbialas con /regeneracion:colores");
   }));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Te devuelve a la normalidad" }, (o) => jugador(o, (p) => {
     restaurar(p);
@@ -332,6 +374,8 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     p.setDynamicProperty(NS + "aspecto", JSON.stringify({ piel: PIELES.indexOf(piel), camisa: COLORES.indexOf(camisa), pantalon: COLORES.indexOf(pantalon), pelo: COLORES.indexOf(pelo) }));
     p.sendMessage("Colores guardados.");
   }));
+  reg.registerCommand({ ...base, permissionLevel: CommandPermissionLevel.Any, name: NS + "steve", description: "Tus partes caídas vuelven a verse como Steve" },
+    (o) => jugador(o, (p) => { p.setDynamicProperty(NS + "aspecto", undefined); p.sendMessage("Listo: partes de Steve."); }));
   reg.registerEnum(NS + "opcion", ["si", "no"]);
   reg.registerCommand({
     ...base, name: NS + "sangre", description: "Activa o quita la sangre", mandatoryParameters: [{ name: NS + "opcion", type: CustomCommandParamType.Enum }],

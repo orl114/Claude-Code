@@ -30,6 +30,57 @@
         "Texture.default"
       ]
     },
+    "controller.render.regeneracion.steve": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "steve": "query.property('regeneracion:steve')"
+        }
+      ],
+      "textures": [
+        "Texture.steve"
+      ]
+    },
+    "controller.render.regeneracion.herida": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo_d",
+            "Geometry.brazo_i",
+            "Geometry.pierna_d",
+            "Geometry.pierna_i",
+            "Geometry.cabeza"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:parte')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    },
     "controller.render.regeneracion.piel": {
       "arrays": {
         "geometries": {
@@ -62,7 +113,7 @@
           "*": false
         },
         {
-          "piel": true
+          "piel": "!query.property('regeneracion:steve')"
         }
       ],
       "textures": [
@@ -111,7 +162,7 @@
           "*": false
         },
         {
-          "tinte": true
+          "tinte": "!query.property('regeneracion:steve')"
         }
       ],
       "textures": [

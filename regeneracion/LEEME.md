@@ -1,12 +1,14 @@
 # Regeneración
 
-Tu personaje pierde partes, sangra y las vuelve a crecer. No cambia tu skin. Requiere Minecraft Bedrock 1.26.10 o posterior.
+Tu personaje pierde partes, sangra y las vuelve a crecer. No cambia tu skin.
+Las partes que caen usan la textura de Steve del propio juego; el mod no la incluye, solo la llama. Requiere Minecraft Bedrock 1.26.10 o posterior.
 
 ## Comandos (anfitrión u operador)
 
 - `/regeneracion:poder` y `/regeneracion:quitar`
 - `/regeneracion:arrancar <brazo_d|brazo_i|pierna_d|pierna_i|cabeza|azar>`: para probar
-- `/regeneracion:colores <piel> <camisa> <pantalon> <pelo>`: colores de las partes que caen
+- `/regeneracion:colores <piel> <camisa> <pantalon> <pelo>`: cambia a Steve por piel y ropa del color que elijas
+- `/regeneracion:steve`: vuelve a las partes de Steve
 - `/regeneracion:sangre <si|no>`: con `no` sale polvo claro
 
 ## Editar

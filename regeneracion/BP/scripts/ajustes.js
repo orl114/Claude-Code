@@ -1,6 +1,8 @@
 // Regeneración - Ajustes. 20 ticks = 1 segundo; 2 puntos de vida = 1 corazón.
 export const REGEN = { espera: 60, cada: 10, puntos: 1 }; // sin recibir daño por "espera" ticks, cura "puntos" cada "cada" ticks
-export const CRECER = { brazo_d: 240, brazo_i: 240, pierna_d: 240, pierna_i: 240, cabeza: 120 }; // ticks que tarda en volver cada parte
+export const CRECER = { brazo_d: 80, brazo_i: 80, pierna_d: 80, pierna_i: 80, cabeza: 60 }; // ticks antes de que empiece a reconstruirse cada parte
+/** Lo que dura la reconstrucción: hueso, músculo y piel. Va junto con las animaciones "crece". */
+export const RECONSTRUIR = 26;
 export const PERDIDA = {
   explosionFuerte: 14, // desde este daño, una explosión arranca dos partes
   golpeFuerte: 9, probabilidadGolpe: 0.25, // golpes y proyectiles
