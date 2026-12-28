@@ -4,7 +4,7 @@ import json, subprocess, sys, zipfile
 from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
-BP, RP, NS, V = R / "BP", R / "RP", "regeneracion:", [0, 7, 0]
+BP, RP, NS, V = R / "BP", R / "RP", "regeneracion:", [0, 8, 0]
 U = "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b0"
 
 
@@ -22,10 +22,12 @@ def generar():
         "modules": [{"type": "data", "uuid": U + "2", "version": V}, {"type": "script", "language": "javascript", "uuid": U + "3", "version": V, "entry": "scripts/main.js"}],
         "dependencies": [{"uuid": U + "4", "version": V}, {"module_name": "@minecraft/server", "version": API}]})
     esc(RP / "manifest.json", {"format_version": 2, "header": cab("Regeneración (recursos)", "Modelos, animaciones, partículas y sonidos", "4"), "modules": [{"type": "resources", "uuid": U + "5", "version": V}]})
-    esc(BP / "items/pulso.json", {"format_version": "1.21.60", "minecraft:item": {"description": {"identifier": NS + "pulso", "menu_category": {"category": "equipment"}}, "components": {
-        "minecraft:display_name": {"value": "Pulso Vital"}, "minecraft:icon": NS + "pulso", "minecraft:max_stack_size": 1, "minecraft:allow_off_hand": False,
-        "minecraft:can_destroy_in_creative": False, "minecraft:interact_button": "Regenerarse", "minecraft:hand_equipped": True}}})
-    esc(RP / "textures/item_texture.json", {"resource_pack_name": "regeneracion", "texture_name": "atlas.items", "texture_data": {NS + "pulso": {"textures": "textures/items/regeneracion_pulso"}}})
+    ITEMS = {"pulso": ("Pulso Vital", "Regenerarse"), "brazo": ("Brazo Arrojadizo", "Lanzar brazo"), "garra": ("Garra", "Arrancar")}
+    for i_, (nombre, boton) in ITEMS.items():
+        esc(BP / f"items/{i_}.json", {"format_version": "1.21.60", "minecraft:item": {"description": {"identifier": NS + i_, "menu_category": {"category": "equipment"}}, "components": {
+            "minecraft:display_name": {"value": nombre}, "minecraft:icon": NS + i_, "minecraft:max_stack_size": 1, "minecraft:allow_off_hand": False,
+            "minecraft:can_destroy_in_creative": False, "minecraft:interact_button": boton, "minecraft:hand_equipped": i_ == "brazo"}}})
+    esc(RP / "textures/item_texture.json", {"resource_pack_name": "regeneracion", "texture_name": "atlas.items", "texture_data": {NS + i_: {"textures": f"textures/items/regeneracion_{i_}"} for i_ in ITEMS}})
     n_ = lambda lim, de: {"type": "int", "range": [0, lim], "default": de, "client_sync": True}
     COLOR = {NS + "steve": {"type": "bool", "default": False, "client_sync": True}, NS + "mini": {"type": "bool", "default": False, "client_sync": True}, NS + "piel": n_(9, 3), NS + "color": n_(15, 1), NS + "color2": n_(15, 2)}
     esc(BP / "entities/parte.json", {"format_version": "1.21.60", "minecraft:entity": {"description": {"identifier": NS + "parte", "is_spawnable": False, "is_summonable": True,
@@ -530,6 +532,15 @@ def generar():
     a = Image.new("RGBA", (16, 16)); d = ImageDraw.Draw(a)  # corazón con pulso
     d.polygon([(1, 5), (3, 2), (6, 2), (8, 4), (10, 2), (13, 2), (15, 5), (14, 8), (8, 14), (2, 8)], fill=(196, 40, 48, 255), outline=(84, 10, 22, 255))
     d.line([(2, 8), (5, 8), (7, 5), (9, 10), (11, 7), (14, 7)], fill=(255, 236, 220, 255)); (RP / "textures/items").mkdir(parents=True, exist_ok=True); a.save(RP / "textures/items/regeneracion_pulso.png")
+    q_ = Image.new("RGBA", (16, 16)); d = ImageDraw.Draw(q_)  # brazo cortado con estela
+    d.line([(4, 11), (10, 5)], fill=(60, 34, 26, 255), width=5); d.line([(4, 11), (10, 5)], fill=(186, 128, 94, 255), width=3); d.rectangle([2, 10, 4, 13], fill=(186, 128, 94, 255), outline=(60, 34, 26, 255))
+    d.rectangle([9, 3, 12, 6], fill=(168, 24, 32, 255), outline=(74, 6, 16, 255)); d.line([(11, 4), (14, 1)], fill=(238, 226, 198, 255), width=2)
+    for z_ in ((8, 13), (11, 11), (14, 8)): d.line([z_, (z_[0] + 1, z_[1] - 1)], fill=(236, 236, 236, 190))
+    q_.save(RP / "textures/items/regeneracion_brazo.png")
+    q_ = Image.new("RGBA", (16, 16)); d = ImageDraw.Draw(q_)  # garra que sostiene una columna
+    for k in range(5): d.rectangle([6 + k % 2, 5 + k * 2, 9 + k % 2, 6 + k * 2], fill=(238, 226, 198, 255)); d.point([(5 + k % 2, 5 + k * 2), (10 + k % 2, 5 + k * 2)], fill=(168, 24, 32, 255))
+    for l_ in ([(2, 9), (2, 4), (5, 1)], [(6, 4), (6, 1)], [(9, 4), (10, 1)], [(13, 9), (13, 4), (12, 2)]): d.line(l_, fill=(64, 60, 72, 255), width=2)
+    d.line([(2, 6), (13, 6)], fill=(96, 92, 106, 255), width=2); d.point([(5, 1), (6, 1), (10, 1), (12, 2)], fill=(222, 222, 232, 255)); q_.save(RP / "textures/items/regeneracion_garra.png")
     icono = Image.new("RGBA", (128, 128), (36, 30, 40, 255)); q = a.resize((112, 112), 0); icono.alpha_composite(q, (8, 8)); icono.save(BP / "pack_icon.png"); icono.save(RP / "pack_icon.png")
 
     # Sonidos sintetizados

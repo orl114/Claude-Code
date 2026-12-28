@@ -30,7 +30,9 @@ export const ORGANOS = {
 export const MUERTES = { explosion: true, caida: true, fuego: true, columna: 0.5 }; // columna: probabilidad con golpes sin espada
 /** Criaturas a las que puedes arrancarles la cabeza, con su tono de piel (6 verde, 7 arena, 8 azul verdoso, 9 rosado). */
 export const AGARRABLES = { "minecraft:zombie": 6, "minecraft:zombie_villager_v2": 6, "minecraft:zombie_villager": 6, "minecraft:husk": 7, "minecraft:drowned": 8, "minecraft:zombie_pigman": 9 };
-export const AGARRE = { alcance: 3.5, cd: 60 };
+export const AGARRE = { alcance: 3.5, cd: 60, cdJugador: 200 };
+/** Permite usar el brazo y la garra contra otros jugadores. También hace falta que el mundo tenga PvP activado. */
+export const CONTRA_JUGADORES = true;
 export const ACELERAR = { cura: 6, cd: 400 };
 export const BRAZAZO = { dano: 8, alcance: 18, velocidad: 1.2, cd: 40 };
 export const MAX_PARTES = 32; // partes tiradas al mismo tiempo

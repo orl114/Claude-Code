@@ -11,9 +11,13 @@ Las partes que caen usan la textura de Steve del propio juego; el mod no la incl
 - `/regeneracion:steve`: vuelve a las partes de Steve
 - `/regeneracion:sangre <si|no>`: con `no` sale polvo claro
 
-## Arrancar la cabeza a un zombi
+## Ítems
 
-Con el Pulso Vital en la mano, agáchate, apunta a un zombi a menos de 3.5 bloques y usa el ítem. No cambies de ranura.
+- **Pulso Vital:** te regenera al instante.
+- **Brazo Arrojadizo:** te arrancas un brazo y lo lanzas.
+- **Garra:** apunta a un zombi o jugador a menos de 3.5 bloques y úsala. No cambies de ranura.
+
+Contra jugadores hace falta que el mundo tenga PvP activado. Para impedirlo siempre, pon `CONTRA_JUGADORES` en `false` en `ajustes.js`.
 
 ## Editar
 

@@ -1,12 +1,13 @@
 // Regeneración - Tu personaje pierde partes, sangra y las vuelve a crecer. No cambia tu skin.
 import {
-  world, system, Player, ItemStack, ItemLockMode, InputPermissionCategory,
+  world, system, Player, GameMode, ItemStack, ItemLockMode, InputPermissionCategory,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
-import { REGEN, CRECER, RECONSTRUIR, RECONSTRUIR_TORSO, ARMA_QUE_PARTE, CON_ESPADA, CORTES, ORGANOS, MUERTES, AGARRABLES, AGARRE, CAMARA_AL_PARTIRTE, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
+import { REGEN, CRECER, RECONSTRUIR, RECONSTRUIR_TORSO, ARMA_QUE_PARTE, CON_ESPADA, CORTES, ORGANOS, MUERTES, AGARRABLES, AGARRE, CONTRA_JUGADORES, CAMARA_AL_PARTIRTE, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
 
 const NS = "regeneracion:";
-const PULSO = NS + "pulso";
+const PULSO = NS + "pulso", BRAZO = NS + "brazo", GARRA = NS + "garra";
+const ITEMS = [PULSO, BRAZO, GARRA];
 /** n: herida en el cuerpo; tipo: modelo de la parte; lado: metros a la derecha; alto: altura del corte. */
 const PARTES = {
   brazo_d: { n: 0, tipo: 0, lado: 0.35, alto: 1.35, nombre: "brazo derecho" },
@@ -83,6 +84,12 @@ function corte(p, parte) {
   const { lado, alto } = PARTES[parte];
   const g = (estado(p).cuerpo * Math.PI) / 180;
   return mas(p.location, -Math.cos(g) * lado, p.isSneaking ? alto - 0.25 : alto, -Math.sin(g) * lado);
+}
+
+/** ¿Se puede atacar a este jugador? */
+function atacable(p, v) {
+  return CONTRA_JUGADORES && v.id !== p.id && v.isValid && world.gameRules.pvp
+    && ![GameMode.Creative, GameMode.Spectator].includes(v.getGameMode()) && (vida(v)?.currentValue ?? 0) > 0;
 }
 
 // ---------- Partes ----------
@@ -257,8 +264,11 @@ function seguirCreciendo(p, parte, d) {
 function permisos(p) {
   const e = estado(p);
   const cojo = e.perdidas.has("pierna_d") && e.perdidas.has("pierna_i");
-  intentar(() => p.inputPermissions.setPermissionCategory(InputPermissionCategory.Jump, !cojo && !e.colapso));
-  intentar(() => p.inputPermissions.setPermissionCategory(InputPermissionCategory.LateralMovement, !e.colapso));
+  permitir(p, !e.colapso, !cojo && !e.colapso);
+}
+function permitir(p, caminar, saltar) {
+  intentar(() => p.inputPermissions.setPermissionCategory(InputPermissionCategory.Jump, saltar));
+  intentar(() => p.inputPermissions.setPermissionCategory(InputPermissionCategory.LateralMovement, caminar));
 }
 function efectos(p) {
   const f = estado(p).perdidas;
@@ -372,27 +382,50 @@ const agarres = [];
 const SUBIR = 10, FUERA = 30, MOSTRAR = 46; // ticks: empieza a salir, sale completa, se suelta
 
 function agarrar(p, e) {
-  if (agarres.some((a) => a.p.id === p.id)) return true;
-  if ((e.cd.agarre ?? 0) > ahora || (e.perdidas.has("brazo_d") && e.perdidas.has("brazo_i"))) return false;
-  const mob = intentar(() => p.getEntitiesFromViewDirection({ maxDistance: AGARRE.alcance })
-    .map((x) => x.entity).find((x) => x.typeId in AGARRABLES && !agarres.some((a) => a.mob.id === x.id)));
-  if (!mob) return false;
-  e.cd.agarre = ahora + AGARRE.cd;
-  const mini = !!mob.getComponent("minecraft:is_baby");
-  agarres.push({ p, mob, mini, piel: AGARRABLES[mob.typeId], t: 0, ent: undefined, ranura: p.selectedSlotIndex });
-  intentar(() => mob.addEffect("weakness", 80, { amplifier: 200, showParticles: false }));
-  intentar(() => mob.addEffect("slowness", 80, { amplifier: 200, showParticles: false }));
-  sonido(p.dimension, "mob.zombie.hurt", mob.location, mini ? 1.6 : 0.9);
-  return true;
+  if (agarres.some((a) => a.p.id === p.id || a.mob.id === p.id)) return;
+  const falta = (e.cd.agarre ?? 0) - ahora;
+  if (falta > 0) { p.onScreenDisplay.setActionBar(`§7Espera ${(falta / 20).toFixed(1)} s`); return; }
+  if (e.perdidas.has("brazo_d") && e.perdidas.has("brazo_i")) { p.onScreenDisplay.setActionBar("§cSin brazos no puedes agarrar"); return; }
+  const mob = (intentar(() => p.getEntitiesFromViewDirection({ maxDistance: AGARRE.alcance })) ?? []).map((x) => x.entity)
+    .find((x) => !agarres.some((a) => a.mob.id === x.id) && (x instanceof Player ? atacable(p, x) && agarrable(x) : x.typeId in AGARRABLES));
+  if (!mob) { p.onScreenDisplay.setActionBar("§7Acércate y apunta a un zombi o a un jugador"); return; }
+  const jugador = mob instanceof Player;
+  e.cd.agarre = ahora + (jugador ? AGARRE.cdJugador : AGARRE.cd);
+  const mini = !jugador && !!mob.getComponent("minecraft:is_baby");
+  const colores = jugador ? { ...tinte(mob, COLUMNA), mini } : { steve: false, piel: AGARRABLES[mob.typeId], color: 3, color2: 3, mini };
+  agarres.push({ p, mob, jugador, mini, colores, t: 0, ent: undefined, ranura: p.selectedSlotIndex });
+  if (jugador) {
+    permitir(mob, false, false);
+    intentar(() => mob.onScreenDisplay.setTitle("§cTe agarraron", { fadeInDuration: 2, stayDuration: 25, fadeOutDuration: 8 }));
+  } else {
+    intentar(() => mob.addEffect("weakness", 80, { amplifier: 200, showParticles: false }));
+    intentar(() => mob.addEffect("slowness", 80, { amplifier: 200, showParticles: false }));
+  }
+  sonido(p.dimension, jugador ? "game.player.hurt" : "mob.zombie.hurt", mob.location, mini ? 1.6 : 0.9);
+}
+/** No se puede agarrar a quien ya no tiene cabeza o se está rearmando. */
+function agarrable(v) {
+  if (!activo(v)) return true;
+  const e = estado(v);
+  return !e.colapso && !e.perdidas.has("cabeza") && !partido(e);
+}
+/** Quienes tienen regeneración pierden la cabeza pero sobreviven. */
+const sobrevive = (v) => INMORTAL && activo(v);
+function soltar(a) {
+  if (!a.mob.isValid) return;
+  if (!a.jugador) { intentar(() => a.mob.playAnimation("animation.regeneracion.mob.normal", { controller: "regeneracion.mob" })); return; }
+  if (!sobrevive(a.mob)) animar(a.mob, "cabeza", "listo");
+  permisos(a.mob);
 }
 /** Devuelve true cuando terminó. */
 function seguirAgarre(a) {
-  const { p, mob, mini } = a;
+  const { p, mob, mini, jugador } = a;
   a.t++;
-  const cancelado = !p.isValid || estado(p).colapso > 0 || p.selectedSlotIndex !== a.ranura || (a.t < FUERA && !mob.isValid);
+  const cancelado = !p.isValid || estado(p).colapso > 0 || p.selectedSlotIndex !== a.ranura
+    || (a.t < FUERA && (!mob.isValid || mob.dimension.id !== p.dimension.id || (vida(mob)?.currentValue ?? 1) <= 0));
   if (cancelado) {
     intentar(() => a.ent?.remove());
-    intentar(() => mob.playAnimation("animation.regeneracion.mob.normal", { controller: "regeneracion.mob" }));
+    soltar(a);
     return true;
   }
   const g = (p.getRotation().y * Math.PI) / 180;
@@ -401,13 +434,15 @@ function seguirAgarre(a) {
   const base = mas(p.location, frente.x * 1.15, mini ? 0.55 : 0.1, frente.z * 1.15);
   const cuello = mas(base, 0, mini ? 0.72 : 1.45, 0);
   const jala = Math.min(1, Math.max(0, (a.t - SUBIR) / (FUERA - SUBIR)));
-  if (mob.isValid) {
+  if (mob.isValid && (!jugador || a.t <= FUERA)) {
     const tiembla = a.t < FUERA ? (Math.random() - 0.5) * 0.07 : 0;
     intentar(() => mob.teleport(mas(base, tiembla, 0, tiembla), { rotation: { x: 0, y: p.getRotation().y + 180 } }));
   }
   if (a.t === SUBIR) {
-    intentar(() => mob.playAnimation("animation.regeneracion.mob.sin_cabeza", { controller: "regeneracion.mob", stopExpression: "0", blendOutTime: 0 }));
-    a.ent = soltarParte(dim, cuello, COLUMNA_DE_PIE, undefined, { steve: false, piel: a.piel, color: 3, color2: 3, mini });
+    if (!jugador) intentar(() => mob.playAnimation("animation.regeneracion.mob.sin_cabeza", { controller: "regeneracion.mob", stopExpression: "0", blendOutTime: 0 }));
+    else if (sobrevive(mob)) arrancar(mob, "cabeza", false);
+    else animar(mob, "cabeza", "falta");
+    a.ent = soltarParte(dim, cuello, COLUMNA_DE_PIE, undefined, a.colores);
     sonido(dim, "regeneracion.arrancar", cuello);
   }
   if (a.ent?.isValid && a.t < MOSTRAR) {
@@ -421,24 +456,27 @@ function seguirAgarre(a) {
     manchar(dim, base);
     sangrar(dim, cuello, 5);
     if (gore) for (let i = 0; i < 2; i++) soltarParte(dim, cuello, 3, { x: (Math.random() - 0.5) * 0.4, y: 0.25, z: (Math.random() - 0.5) * 0.4 });
-    intentar(() => mob.applyDamage(1000, { cause: "entityAttack", damagingEntity: p }));
+    if (jugador && sobrevive(mob)) colapsar(mob, COLAPSO, "§cTe arrancaron la cabeza");
+    else intentar(() => mob.applyDamage(1000, { cause: "entityAttack", damagingEntity: p }));
   }
   if (a.t < MOSTRAR) return false;
   intentar(() => {
     const pos = a.ent.location;
     a.ent.remove();
-    soltarParte(dim, pos, COLUMNA, { x: frente.x * 0.35, y: 0.25, z: frente.z * 0.35 }, { steve: false, piel: a.piel, color: 3, color2: 3, mini });
+    soltarParte(dim, pos, COLUMNA, { x: frente.x * 0.35, y: 0.25, z: frente.z * 0.35 }, a.colores);
   });
+  // Si la víctima sigue viva (por ejemplo, por un tótem), recupera la cabeza y el movimiento
+  if (jugador && (vida(mob)?.currentValue ?? 0) > 0) soltar(a);
   return true;
 }
 
 // ---------- Pulso vital ----------
 world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
-  if (itemStack.typeId !== PULSO || !activo(p)) return;
+  if (!ITEMS.includes(itemStack.typeId) || !activo(p)) return;
   const e = estado(p);
   if (e.colapso) return;
-  if (p.isSneaking && agarrar(p, e)) return;
-  const clave = p.isSneaking ? "brazazo" : "acelerar";
+  if (itemStack.typeId === GARRA) { agarrar(p, e); return; }
+  const clave = itemStack.typeId === BRAZO ? "brazazo" : "acelerar";
   const falta = (e.cd[clave] ?? 0) - ahora;
   if (falta > 0) { p.onScreenDisplay.setActionBar(`§7Espera ${(falta / 20).toFixed(1)} s`); return; }
   if (clave === "acelerar") {
@@ -466,7 +504,7 @@ function moverLanzados() {
     const fin = !l.ent.isValid || l.lleva > BRAZAZO.alcance || !intentar(() => {
       const dim = l.ent.dimension;
       const blanco = dim.getEntities({ location: mas(l.pos, 0, -0.8, 0), maxDistance: 1.7 })
-        .find((x) => !(x instanceof Player) && !x.typeId.startsWith(NS) && x.getComponent("minecraft:health") && !x.getComponent("minecraft:is_tamed"));
+        .find((x) => (x instanceof Player ? l.p.isValid && atacable(l.p, x) : true) && !x.typeId.startsWith(NS) && x.getComponent("minecraft:health") && !x.getComponent("minecraft:is_tamed"));
       if (blanco) {
         blanco.applyDamage(BRAZAZO.dano, { cause: "entityAttack", damagingEntity: l.p.isValid ? l.p : undefined });
         intentar(() => blanco.applyKnockback({ x: l.dir.x * 1.2, z: l.dir.z * 1.2 }, 0.4));
@@ -488,17 +526,19 @@ function moverLanzados() {
 function revisarItem(p) {
   const inv = p.getComponent("minecraft:inventory")?.container;
   if (!inv) return;
-  let hay = !activo(p) || p.getComponent("minecraft:cursor_inventory")?.item?.typeId === PULSO;
+  const faltan = new Set(activo(p) ? ITEMS : []);
+  faltan.delete(p.getComponent("minecraft:cursor_inventory")?.item?.typeId ?? ""); // lo está moviendo en el menú
   for (let i = 0; i < inv.size; i++) {
-    if (inv.getItem(i)?.typeId !== PULSO) continue;
-    if (hay) inv.setItem(i, undefined);
-    hay = true;
+    const id = inv.getItem(i)?.typeId;
+    if (id && ITEMS.includes(id) && !faltan.delete(id)) inv.setItem(i, undefined);
   }
-  if (hay || inv.emptySlotsCount === 0) return;
-  const it = new ItemStack(PULSO, 1);
-  it.lockMode = ItemLockMode.inventory;
-  it.keepOnDeath = true;
-  inv.addItem(it);
+  for (const id of faltan) {
+    if (inv.emptySlotsCount === 0) return;
+    const it = new ItemStack(id, 1);
+    it.lockMode = ItemLockMode.inventory;
+    it.keepOnDeath = true;
+    inv.addItem(it);
+  }
 }
 
 function restaurar(p) {
@@ -549,7 +589,12 @@ world.beforeEvents.playerLeave.subscribe(({ player }) => { const { id } = player
   for (const d of estados.get(id)?.perdidas.values() ?? []) quitarHerida(d);
   estados.delete(id);
 }); });
-world.afterEvents.playerSpawn.subscribe(({ player }) => { if (activo(player)) { permisos(player); intentar(() => player.camera.clear()); } });
+world.afterEvents.playerSpawn.subscribe(({ player }) => { 
+  // Al reaparecer, todos recuperan la cabeza y el movimiento
+  animar(player, "cabeza", "listo");
+  permisos(player);
+  if (activo(player)) intentar(() => player.camera.clear());
+ });
 world.afterEvents.worldLoad.subscribe(() => { gore = world.getDynamicProperty(NS + "gore") !== false; });
 
 // ---------- Comandos ----------
@@ -564,7 +609,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
   reg.registerCommand({ ...base, name: NS + "poder", description: "Activa la regeneración" }, (o) => jugador(o, (p) => {
     p.setDynamicProperty(NS + "activo", true);
     revisarItem(p);
-    p.sendMessage("§eRegeneración activada.§r\n§7Pulso Vital: usar = regenerarte al instante; agachado + usar = lanzar un brazo.\nLas partes que caen se ven como Steve; cámbialas con /regeneracion:colores");
+    p.sendMessage("§eRegeneración activada.§r\n§7Pulso Vital: te regenera al instante.\nBrazo Arrojadizo: te arrancas un brazo y lo lanzas.\nGarra: arranca la cabeza de un zombi o jugador cercano.\nLas partes que caen se ven como Steve; cámbialas con /regeneracion:colores");
   }));
   reg.registerCommand({ ...base, name: NS + "quitar", description: "Te devuelve a la normalidad" }, (o) => jugador(o, (p) => {
     restaurar(p);

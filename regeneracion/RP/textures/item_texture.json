@@ -4,6 +4,12 @@
   "texture_data": {
     "regeneracion:pulso": {
       "textures": "textures/items/regeneracion_pulso"
+    },
+    "regeneracion:brazo": {
+      "textures": "textures/items/regeneracion_brazo"
+    },
+    "regeneracion:garra": {
+      "textures": "textures/items/regeneracion_garra"
     }
   }
 }

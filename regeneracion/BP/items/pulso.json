@@ -16,7 +16,7 @@
       "minecraft:allow_off_hand": false,
       "minecraft:can_destroy_in_creative": false,
       "minecraft:interact_button": "Regenerarse",
-      "minecraft:hand_equipped": true
+      "minecraft:hand_equipped": false
     }
   }
 }
