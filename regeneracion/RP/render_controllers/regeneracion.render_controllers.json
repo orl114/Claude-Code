@@ -9,7 +9,9 @@
             "Geometry.pierna",
             "Geometry.cabeza",
             "Geometry.trozo",
-            "Geometry.mitad"
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
           ]
         }
       },
@@ -18,17 +20,6 @@
         {
           "*": "Material.default"
         }
-      ],
-      "part_visibility": [
-        {
-          "*": false
-        },
-        {
-          "fijo": true
-        }
-      ],
-      "textures": [
-        "Texture.default"
       ]
     },
     "controller.render.regeneracion.steve": {
@@ -39,7 +30,9 @@
             "Geometry.pierna",
             "Geometry.cabeza",
             "Geometry.trozo",
-            "Geometry.mitad"
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
           ]
         }
       },
@@ -48,17 +41,6 @@
         {
           "*": "Material.default"
         }
-      ],
-      "part_visibility": [
-        {
-          "*": false
-        },
-        {
-          "steve": "query.property('regeneracion:steve')"
-        }
-      ],
-      "textures": [
-        "Texture.steve"
       ]
     },
     "controller.render.regeneracion.rasgos": {
@@ -69,7 +51,9 @@
             "Geometry.pierna",
             "Geometry.cabeza",
             "Geometry.trozo",
-            "Geometry.mitad"
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
           ]
         }
       },
@@ -78,43 +62,9 @@
         {
           "*": "Material.default"
         }
-      ],
-      "part_visibility": [
-        {
-          "*": false
-        },
-        {
-          "rasgos": "!query.property('regeneracion:steve')"
-        }
-      ],
-      "textures": [
-        "Texture.default"
       ]
     },
-    "controller.render.regeneracion.herida": {
-      "arrays": {
-        "geometries": {
-          "Array.formas": [
-            "Geometry.brazo_d",
-            "Geometry.brazo_i",
-            "Geometry.pierna_d",
-            "Geometry.pierna_i",
-            "Geometry.cabeza",
-            "Geometry.torso"
-          ]
-        }
-      },
-      "geometry": "Array.formas[query.property('regeneracion:parte')]",
-      "materials": [
-        {
-          "*": "Material.default"
-        }
-      ],
-      "textures": [
-        "Texture.default"
-      ]
-    },
-    "controller.render.regeneracion.piel": {
+    "controller.render.regeneracion.tinte2": {
       "arrays": {
         "geometries": {
           "Array.formas": [
@@ -122,47 +72,9 @@
             "Geometry.pierna",
             "Geometry.cabeza",
             "Geometry.trozo",
-            "Geometry.mitad"
-          ]
-        },
-        "textures": {
-          "Array.tonos": [
-            "Texture.piel0",
-            "Texture.piel1",
-            "Texture.piel2",
-            "Texture.piel3",
-            "Texture.piel4",
-            "Texture.piel5"
-          ]
-        }
-      },
-      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
-      "materials": [
-        {
-          "*": "Material.default"
-        }
-      ],
-      "part_visibility": [
-        {
-          "*": false
-        },
-        {
-          "piel": "!query.property('regeneracion:steve')"
-        }
-      ],
-      "textures": [
-        "Array.tonos[query.property('regeneracion:piel')]"
-      ]
-    },
-    "controller.render.regeneracion.tinte": {
-      "arrays": {
-        "geometries": {
-          "Array.formas": [
-            "Geometry.brazo",
-            "Geometry.pierna",
-            "Geometry.cabeza",
-            "Geometry.trozo",
-            "Geometry.mitad"
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
           ]
         },
         "textures": {
@@ -192,12 +104,250 @@
           "*": "Material.default"
         }
       ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:color2')]"
+      ]
+    },
+    "controller.render.regeneracion.h_steve": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo_d",
+            "Geometry.brazo_i",
+            "Geometry.pierna_d",
+            "Geometry.pierna_i",
+            "Geometry.cabeza",
+            "Geometry.torso",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:parte')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "steve": "query.property('regeneracion:steve')"
+        }
+      ],
+      "textures": [
+        "Texture.steve"
+      ]
+    },
+    "controller.render.regeneracion.h_piel": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo_d",
+            "Geometry.brazo_i",
+            "Geometry.pierna_d",
+            "Geometry.pierna_i",
+            "Geometry.cabeza",
+            "Geometry.torso",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.piel0",
+            "Texture.piel1",
+            "Texture.piel2",
+            "Texture.piel3",
+            "Texture.piel4",
+            "Texture.piel5"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:parte')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "piel": "!query.property('regeneracion:steve')"
+        }
+      ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:piel')]"
+      ]
+    },
+    "controller.render.regeneracion.h_tinte": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo_d",
+            "Geometry.brazo_i",
+            "Geometry.pierna_d",
+            "Geometry.pierna_i",
+            "Geometry.cabeza",
+            "Geometry.torso",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.tinte0",
+            "Texture.tinte1",
+            "Texture.tinte2",
+            "Texture.tinte3",
+            "Texture.tinte4",
+            "Texture.tinte5",
+            "Texture.tinte6",
+            "Texture.tinte7",
+            "Texture.tinte8",
+            "Texture.tinte9",
+            "Texture.tinte10",
+            "Texture.tinte11",
+            "Texture.tinte12",
+            "Texture.tinte13",
+            "Texture.tinte14",
+            "Texture.tinte15"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:parte')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
       "part_visibility": [
         {
           "*": false
         },
         {
           "tinte": "!query.property('regeneracion:steve')"
+        }
+      ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:color')]"
+      ]
+    },
+    "controller.render.regeneracion.herida": {
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "steve": false
+        },
+        {
+          "piel": false
+        },
+        {
+          "tinte": false
+        }
+      ],
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo_d",
+            "Geometry.brazo_i",
+            "Geometry.pierna_d",
+            "Geometry.pierna_i",
+            "Geometry.cabeza",
+            "Geometry.torso",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:parte')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    },
+    "controller.render.regeneracion.piel": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo",
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.piel0",
+            "Texture.piel1",
+            "Texture.piel2",
+            "Texture.piel3",
+            "Texture.piel4",
+            "Texture.piel5"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.tonos[query.property('regeneracion:piel')]"
+      ]
+    },
+    "controller.render.regeneracion.tinte": {
+      "arrays": {
+        "geometries": {
+          "Array.formas": [
+            "Geometry.brazo",
+            "Geometry.pierna",
+            "Geometry.cabeza",
+            "Geometry.trozo",
+            "Geometry.mitad",
+            "Geometry.vertical",
+            "Geometry.diagonal"
+          ]
+        },
+        "textures": {
+          "Array.tonos": [
+            "Texture.tinte0",
+            "Texture.tinte1",
+            "Texture.tinte2",
+            "Texture.tinte3",
+            "Texture.tinte4",
+            "Texture.tinte5",
+            "Texture.tinte6",
+            "Texture.tinte7",
+            "Texture.tinte8",
+            "Texture.tinte9",
+            "Texture.tinte10",
+            "Texture.tinte11",
+            "Texture.tinte12",
+            "Texture.tinte13",
+            "Texture.tinte14",
+            "Texture.tinte15"
+          ]
+        }
+      },
+      "geometry": "Array.formas[query.property('regeneracion:tipo')]",
+      "materials": [
+        {
+          "*": "Material.default"
         }
       ],
       "textures": [

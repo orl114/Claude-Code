@@ -1,6 +1,6 @@
 // Regeneración - Ajustes. 20 ticks = 1 segundo; 2 puntos de vida = 1 corazón.
 export const REGEN = { espera: 60, cada: 10, puntos: 1 }; // sin recibir daño por "espera" ticks, cura "puntos" cada "cada" ticks
-export const CRECER = { brazo_d: 80, brazo_i: 80, pierna_d: 80, pierna_i: 80, cabeza: 60, torso: 30 }; // ticks antes de que empiece a reconstruirse cada parte
+export const CRECER = { brazo_d: 80, brazo_i: 80, pierna_d: 80, pierna_i: 80, cabeza: 60, torso: 30, vertical: 30, diagonal: 30 }; // ticks antes de que empiece a reconstruirse cada parte
 /** Lo que dura la reconstrucción: hueso, músculo y piel. Va junto con las animaciones "crece". */
 export const RECONSTRUIR = 26;
 export const RECONSTRUIR_TORSO = 44;
@@ -16,6 +16,8 @@ export const ARMA_QUE_PARTE = /sword/;
 /** Criaturas que atacan con espada, por si el juego no informa qué llevan en la mano. */
 export const CON_ESPADA = /wither_skeleton|zombie_pigman|vex/;
 export const CAMARA_AL_PARTIRTE = true; // muestra la escena en tercera persona
+/** Cortes posibles; se elige uno al azar. Quita los que no quieras. */
+export const CORTES = ["torso", "vertical", "diagonal"];
 export const ACELERAR = { cura: 6, cd: 400 };
 export const BRAZAZO = { dano: 8, alcance: 18, velocidad: 1.2, cd: 40 };
 export const MAX_PARTES = 24; // partes tiradas al mismo tiempo

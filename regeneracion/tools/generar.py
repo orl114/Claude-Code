@@ -4,7 +4,7 @@ import json, subprocess, sys, zipfile
 from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
-BP, RP, NS, V = R / "BP", R / "RP", "regeneracion:", [0, 4, 0]
+BP, RP, NS, V = R / "BP", R / "RP", "regeneracion:", [0, 5, 0]
 U = "b2d64c10-7e3f-4a58-9d21-5c0e8f7a1b0"
 
 
@@ -26,21 +26,23 @@ def generar():
         "minecraft:display_name": {"value": "Pulso Vital"}, "minecraft:icon": NS + "pulso", "minecraft:max_stack_size": 1, "minecraft:allow_off_hand": False,
         "minecraft:can_destroy_in_creative": False, "minecraft:interact_button": "Regenerarse", "minecraft:hand_equipped": True}}})
     esc(RP / "textures/item_texture.json", {"resource_pack_name": "regeneracion", "texture_name": "atlas.items", "texture_data": {NS + "pulso": {"textures": "textures/items/regeneracion_pulso"}}})
+    n_ = lambda lim, de: {"type": "int", "range": [0, lim], "default": de, "client_sync": True}
+    COLOR = {NS + "steve": {"type": "bool", "default": False, "client_sync": True}, NS + "piel": n_(5, 3), NS + "color": n_(15, 1), NS + "color2": n_(15, 2)}
     esc(BP / "entities/parte.json", {"format_version": "1.21.60", "minecraft:entity": {"description": {"identifier": NS + "parte", "is_spawnable": False, "is_summonable": True,
-        "properties": {NS + "tipo": {"type": "int", "range": [0, 4], "default": 0, "client_sync": True},
-            NS + "steve": {"type": "bool", "default": False, "client_sync": True}, NS + "piel": {"type": "int", "range": [0, 5], "default": 2, "client_sync": True}, NS + "color": {"type": "int", "range": [0, 15], "default": 11, "client_sync": True}}}, "components": {
+        "properties": {NS + "tipo": {"type": "int", "range": [0, 6], "default": 0, "client_sync": True},
+            **COLOR}}, "components": {
         "minecraft:type_family": {"family": ["inanimate", "regeneracion"]}, "minecraft:collision_box": {"width": 0.3, "height": 0.3}, "minecraft:health": {"value": 1, "max": 1},
         "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:physics": {}, "minecraft:fire_immune": {},
         "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True}, "minecraft:transient": {}}}})
 
     esc(BP / "entities/herida.json", {"format_version": "1.21.60", "minecraft:entity": {"description": {"identifier": NS + "herida", "is_spawnable": False, "is_summonable": True,
-        "properties": {NS + "parte": {"type": "int", "range": [0, 5], "default": 0, "client_sync": True}, NS + "crece": {"type": "bool", "default": False, "client_sync": True}}}, "components": {
+        "properties": {NS + "parte": {"type": "int", "range": [0, 7], "default": 0, "client_sync": True}, **COLOR, NS + "crece": {"type": "bool", "default": False, "client_sync": True}}}, "components": {
         "minecraft:type_family": {"family": ["inanimate", "regeneracion"]}, "minecraft:collision_box": {"width": 0, "height": 0}, "minecraft:health": {"value": 1, "max": 1},
         "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:physics": {"has_gravity": False, "has_collision": False}, "minecraft:fire_immune": {},
         "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:transient": {}}}})
     # Modelos con tres huesos: "piel" y "tinte" cambian de color; "fijo" es herida, hueso, zapato y ojos
     CARAS = ("north", "south", "east", "west", "up", "down")
-    LISO, FIBRA, HUESO, ZAPATO, OJO, OSCURO, TENDON, GRASA, TRIPA = [0, 0, 32, 32], [0, 0, 16, 16], [16, 0, 8, 8], [0, 16, 16, 16], [24, 0, 8, 8], [16, 16, 16, 8], [16, 24, 16, 8], [16, 8, 8, 8], [24, 8, 8, 8]
+    LISO, FIBRA, HUESO, ZAPATO, OJO, OSCURO, TENDON, GRASA, TRIPA = [0, 0, 32, 32], [0, 0, 16, 16], [16, 0, 8, 8], [0, 16, 8, 8], [24, 0, 8, 8], [16, 16, 16, 8], [16, 24, 16, 8], [16, 8, 8, 8], [24, 8, 8, 8]
     r3 = lambda q: [round(float(x), 3) for x in q]
     def cubos(l):
         out = []
@@ -116,7 +118,7 @@ def generar():
         geo("pierna", (), [([-6, 0, -2], [9, 4, 4], LISO)], [([3, -.15, -2.15], [3, 4.3, 4.3], ZAPATO)] + corte_en(-6, -1), (([-2, -4, -2], [4, 12, 4], (0, 16)), -90)),
         geo("cabeza", [([-4, 0, -4], [8, 8, 8], LISO)], [([-4.2, 6.6, -4.2], [8.4, 1.8, 8.4], LISO), ([-4.2, 3.4, 2], [8.4, 3.3, 2.3], LISO)],
             [([-2.6, 2.6, -4.1], [1, 1.6, .2], OJO), ([1.6, 2.6, -4.1], [1, 1.6, .2], OJO)] + cuello, (([-4, 0, -4], [8, 8, 8], (0, 0)), 0)),
-        geo("trozo", (), (), pedazo()), MITAD]})
+        geo("trozo", (), (), pedazo()), MITAD]})  # vertical y diagonal se agregan abajo
 
     # Heridas sobre el cuerpo, en las coordenadas del modelo del jugador. "hueso" y "musculo" crecen desde el corte.
     def herida(n, x, y, largo, d, ancho=4):
@@ -137,7 +139,91 @@ def generar():
         piv = [x, y, 0]
         return {"description": {"identifier": f"geometry.regeneracion.herida_{n}", "texture_width": 32, "texture_height": 32, "visible_bounds_width": 3, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
                 "bones": [{"name": "munon", "pivot": piv, "cubes": cubos(mu)}, {"name": "hueso", "pivot": piv, "cubes": cubos(hu)}, {"name": "musculo", "pivot": piv, "cubes": cubos(car)}]}
-    def herida_torso():
+    CEREBRO, PULMON, HIGADO = [8, 16, 8, 8], [0, 24, 8, 8], [8, 24, 8, 8]
+    # ---------- Cuerpo cortado ----------
+    # Cajas del jugador en coordenadas de su modelo: origen, tamaño y lugar en la skin
+    CAJA = {"cabeza": ([-4, 24, -4], [8, 8, 8], (0, 0)), "torso": ([-4, 12, -2], [8, 12, 4], (16, 16)), "brazo_d": ([-8, 12, -2], [4, 12, 4], (40, 16)),
+            "brazo_i": ([4, 12, -2], [4, 12, 4], (32, 48)), "pierna_d": ([-4, 0, -2], [4, 12, 4], (0, 16)), "pierna_i": ([0, 0, -2], [4, 12, 4], (16, 48))}
+    def recorte(caja, lo=None, hi=None, mover=(0, 0, 0)):
+        """Pedazo de una caja del jugador que conserva su lugar en la skin."""
+        o, s, (u, v) = CAJA[caja]; lo, hi = lo or o, hi or [o[i] + s[i] for i in range(3)]; w, h, d = s
+        X0, X1, Z0, Z1 = lo[0] - o[0], hi[0] - o[0], lo[2] - o[2], hi[2] - o[2]; vt, dx, dy, dz = o[1] + h - hi[1], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]
+        q = {"north": (u + d + X0, v + d + vt, dx, dy), "south": (u + 2 * d + 2 * w - X1, v + d + vt, dx, dy), "east": (u + d - Z1, v + d + vt, dz, dy), "west": (u + d + w + Z0, v + d + vt, dz, dy),
+             "up": (u + d + X0, v + d - Z1, dx, dz), "down": (u + d + w + X0, v + Z0, dx, dz)}
+        return {"origin": r3([lo[i] + mover[i] for i in range(3)]), "size": r3([dx, dy, dz]), "uv": {k: {"uv": r3([c[0] / 2, c[1] / 2]), "uv_size": r3([c[2] / 2, c[3] / 2])} for k, c in q.items()}}
+    def capas(trozos):
+        """Los mismos pedazos en versión Steve y en versión de colores lisos."""
+        r_ = {"steve": [], "piel": [], "tinte": [], "tinte2": []}
+        for t_ in trozos:
+            c = recorte(*t_); r_["steve"].append(c); liso_ = {**c, "uv": {k: {"uv": [0, 0], "uv_size": [32, 32]} for k in CARAS}}
+            r_[{"cabeza": "piel", "torso": "tinte", "brazo_d": "piel", "brazo_i": "piel"}.get(t_[0], "tinte2")].append(liso_)
+        return {k: l for k, l in r_.items() if l}
+    def armar(nombre, huesos, piv=(0, 12, 0), giro=None, alza=0, caja=(4, 4)):
+        base = [{"name": "raiz", "pivot": list(piv)}, {"name": "parte", "parent": "raiz", "pivot": list(piv), "rotation": giro}] if giro else []
+        def sube(l): return [{**c, "origin": [c["origin"][0], round(c["origin"][1] + alza, 3), c["origin"][2]], **({"pivot": [c["pivot"][0], round(c["pivot"][1] + alza, 3), c["pivot"][2]]} if "pivot" in c else {})} for c in l]
+        return {"description": {"identifier": f"geometry.regeneracion.{nombre}", "texture_width": 32, "texture_height": 32, "visible_bounds_width": caja[0], "visible_bounds_height": caja[1], "visible_bounds_offset": [0, 1, 0]},
+                "bones": base + [{"name": k, "pivot": list(piv), **({"parent": "parte"} if giro else {}), "cubes": sube(l)} for k, l in huesos.items()]}
+    def interior(d):
+        """Corte de la cabeza a la entrepierna, en el plano x = 0. d es hacia dónde mira la cara cortada."""
+        l = []
+        def pon(y, z, h, dz, grueso, tex, giro=None):  # placa o bulto sobre el plano
+            l.append(([0 if d > 0 else -grueso, y, z], [grueso, h, dz], tex, *([giro] if giro else [])))
+        for y, z, h, dz in ((24, -4, 8, 8), (12, -2, 12, 4)): pon(y + .1, z + .1, h - .2, dz - .2, .12, OSCURO)
+        def orilla(y, z, h, dz):  # piel y grasa alrededor
+            for k in range(int(h / .8)):
+                for z_ in (z, z + dz - .5): pon(y + k * .8, z_, .75, .5, rng.uniform(.2, .6), GRASA, [0, rng.uniform(-10, 10), 0])
+            for k in range(int(dz / .8)):
+                for y_ in (y, y + h - .45): pon(y_, z + k * .8, .45, .75, rng.uniform(.2, .5), GRASA)
+        orilla(24, -4, 8, 8); orilla(12, -2, 12, 4)
+        # Cabeza: cráneo, cerebro con pliegues, cavidad de la nariz, dientes y lengua
+        for y, z, h, dz in ((31, -3.4, .5, 6.8), (27, 2.9, 4.2, .5), (27.6, -3.4, 3.6, .5), (27.1, -3, .4, 5.8)): pon(y, z, h, dz, .5, HUESO)
+        for k in range(16): pon(27.6 + (k // 4) * .8, -2.8 + (k % 4) * 1.4, .95, 1.5, rng.uniform(.5, 1), CEREBRO, [rng.uniform(-25, 25), 0, 0])
+        pon(26.1, -3, .8, 2.2, .2, OSCURO); pon(25, -2.9, .7, 2.6, .55, TRIPA)
+        for k in range(3): pon(25.7, -3.4 + k * .75, .45, .5, .5, HUESO); pon(24.65, -3.4 + k * .75, .4, .5, .5, HUESO)
+        # Columna de arriba abajo, con la médula
+        for k in range(12): pon(12.3 + k * 1.15, .55, .9, 1.05, .6, HUESO, [0, rng.uniform(-6, 6), 0]); pon(12.4 + k * 1.15, .95, .6, .3, .7, OSCURO)
+        # Pecho y vientre
+        for k in range(6): pon(17.4 + k * .98, -1.75, .5, .6, .7, HUESO)
+        for k in range(8): pon(18.4 + (k // 2) * 1.15, -1 + (k % 2) * .75, 1.25, .85, rng.uniform(.4, .8), PULMON)
+        pon(18.7, -1.25, 1.9, 1.5, 1.25, HIGADO, [18, 0, 0]); pon(20.3, -.8, 1.1, .5, 1, FIBRA)  # corazón y arteria
+        pon(17.1, -1.5, .4, 2, .5, FIBRA); pon(15.9, -1.4, 1.2, 1.8, .8, HIGADO)
+        for k in range(15): pon(12.4 + (k // 5) * 1.1, -1.75 + (k % 5) * .46, 1, .75, .7 + .5 * np.sin(k * 1.9) ** 2, TRIPA, [rng.uniform(-35, 35), rng.uniform(-15, 15), 0])
+        for k in range(4): pon(14.5 - k * 1.3, -2.3 - k * .22, 1.5, .7, .9, TRIPA, [rng.uniform(-22, 22), 0, 0])  # se derraman
+        for _ in range(26):  # fibras sueltas en las orillas
+            pon(rng.uniform(12, 31), rng.choice([-1.9, 1.3]), rng.uniform(.4, 1.6), .5, rng.uniform(.4, 1.5), FIBRA if rng.random() < .6 else OSCURO, [rng.uniform(-20, 20), rng.uniform(-20, 20), 0])
+        return cubos(l)
+    ALTURA = [.7 + k * 1.45 for k in range(8)]  # lo que queda en pie de cada columna del torso en el corte diagonal
+    def escalon(d):
+        """Superficie del corte diagonal; d = 1 en lo que queda de pie, -1 en lo que cae."""
+        l = []; hacia = lambda y, n: y if d > 0 else y - n
+        for k, h in enumerate(ALTURA):
+            x, y = -4 + k, 12 + h
+            l.append(([x + .05, y - .1, -1.9], [.95, .2, 3.8], OSCURO))
+            for z in (-2.1, 1.6): n = rng.uniform(.3, 1); l.append(([x, hacia(y, n), z], [1, n, .5], GRASA, [rng.uniform(-14, 14), 0, 0]))
+            for _ in range(5): n, w = rng.uniform(.5, 1.9), rng.uniform(.4, .8); l.append(([x + rng.uniform(-.2, .4), hacia(y, n), rng.uniform(-1.7, 1)], [w, n, w], FIBRA if rng.random() < .6 else OSCURO, [rng.uniform(-18, 18), 0, rng.uniform(-28, 0)]))
+            if k >= 3: l += [([x + .2, hacia(y, .9), z], [.6, .9, .55], HUESO, [0, 0, -20]) for z in (-1.6, 1.05)]  # costillas cortadas
+            if k in (3, 4): l += [([x + .1, hacia(y, 1.3), .2], [1, 1.3, 1.3], HUESO, [0, 0, 8]), ([x + .3, hacia(y, 1.5), .6], [.5, 1.5, .5], OSCURO)]
+            if k in (5, 6): l.append(([x - .1, hacia(y, 1.5), -.9], [1.2, 1.5, 1.7], PULMON))
+            if k in (1, 2): l.append(([x - .1, hacia(y, 1.1), -.9], [1.2, 1.1, 1.8], HIGADO))
+        for k in range(12): l.append(([-3.8 + (k % 5) * .85, 12.6 - k * .17 * (1 if d > 0 else -.6), -1.5 - k * .13], [1.25, .95, .95], TRIPA, [rng.uniform(-20, 20), rng.uniform(-45, 45), rng.uniform(-25, 25)]))
+        l.append(([-.5, hacia(18.2, 1.8), -1.4], [1.5, 1.8, 1.4], HIGADO, [0, 0, 20]))  # corazón
+        return cubos(l)
+    ARM_F = (3.9, 0, -4.1)  # la mitad vertical cae con el brazo al frente
+    CORTADAS = [
+        armar("vertical", {**capas([("cabeza", None, [0, 32, 4]), ("torso", None, [0, 24, 2]), ("pierna_d",), ("brazo_d", None, None, ARM_F)]), "fijo": interior(1)}, piv=(0, 0, 0), giro=[0, 0, -90], alza=-16, caja=(4, 3)),
+        armar("diagonal", {**capas([("cabeza",), ("brazo_d",)] + [("torso", [-4 + k, 12 + h, -2], [-3 + k, 24, 2]) for k, h in enumerate(ALTURA)]), "fijo": escalon(-1)}, piv=(0, 2, 0), giro=[-90, 0, 0], alza=-20, caja=(4, 3))]
+    CORTADAS[0]["bones"][1]["pivot"] = [0, 0, 0]
+    def lado_derecho(l): return [q for q in l if q[0][0] + q[1][0] / 2 < 0]
+    def herida_vertical():
+        hu, mu = esqueleto(); an = lambda x0, l: [(o, s, *r_) for o, s, *r_ in l]
+        pie = [([-2.6, 5.8, -.6], [1.3, 6, 1.3], HUESO), ([-2.9, .2, -.5], [.7, 5.6, .9], HUESO), ([-1.8, .2, -.5], [.7, 5.6, .9], HUESO), ([-2.9, 0, -1.8], [1.8, .8, 3], HUESO)]
+        car = [([-2 + 1.05 * np.cos(r_) - .7, .3, 1.05 * np.sin(r_) - .7], [1.4, 11.6, 1.4], FIBRA if k % 2 else OSCURO) for k, r_ in enumerate(np.linspace(0, 5.2, 6))]
+        return armar("herida_vertical", {"munon": interior(-1), "hueso": cubos(lado_derecho(hu) + pie), "musculo": cubos(lado_derecho(mu) + car)}, piv=(0, 16, 0), caja=(3, 4))
+    def herida_diagonal():
+        hu, mu = esqueleto()
+        queda = [("torso", [-4 + k, 12, -2], [-3 + k, 12 + h, 2]) for k, h in enumerate(ALTURA)] + [("brazo_i",)]
+        return armar("herida_diagonal", {**capas(queda), "munon": escalon(1), "hueso": cubos(hu), "musculo": cubos(mu)}, caja=(3, 4))
+    def esqueleto():
         hu = [([-.8, 12 + k * 1.2, .2], [1.6, 1, 1.6], HUESO, [0, 9 * (k % 2), 0]) for k in range(11)]  # columna
         for k in range(6):  # costillas
             an = (3.1, 3.5, 3.7, 3.6, 3.3, 2.7)[k]; y = 16 + k * 1.3
@@ -150,12 +236,14 @@ def generar():
         mu += [([-3.7 if j_ else 3.1, 12, -1.3 + k * .95], [.6, 11.6, .85], FIBRA if k % 2 else OSCURO) for k in range(3) for j_ in (0, 1)]
         mu += [([q + 1.05 * np.cos(r_) - .7, 12.4, 1.05 * np.sin(r_) - .7], [1.4, 11.2, 1.4], FIBRA if k % 2 else OSCURO) for q in (-6, 6) for k, r_ in enumerate(np.linspace(0, 5.2, 6))]
         mu += [([-3.3 + k * 1.35, 24.6, -3.3], [1.25, 6.6, 6.6], FIBRA if k % 2 else OSCURO, [0, 0, (k - 2) * 2]) for k in range(5)]
-        piv = [0, 12, 0]
-        return {"description": {"identifier": "geometry.regeneracion.herida_torso", "texture_width": 32, "texture_height": 32, "visible_bounds_width": 3, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
-                "bones": [{"name": "munon", "pivot": piv, "cubes": cubos(cintura(11.8, 1))}, {"name": "hueso", "pivot": piv, "cubes": cubos(hu)}, {"name": "musculo", "pivot": piv, "cubes": cubos(mu)}]}
-    HER = ("brazo_d", "brazo_i", "pierna_d", "pierna_i", "cabeza", "torso")
+        return hu, mu
+    def herida_torso():
+        hu, mu = esqueleto(); return armar("herida_torso", {"munon": cubos(cintura(11.8, 1)), "hueso": cubos(hu), "musculo": cubos(mu)}, caja=(3, 4))
+    HER = ("brazo_d", "brazo_i", "pierna_d", "pierna_i", "cabeza", "torso", "vertical", "diagonal")
     esc(RP / "models/entity/regeneracion_heridas.geo.json", {"format_version": "1.12.0", "minecraft:geometry": [
-        herida("brazo_d", -6, 23, 10.6, -1), herida("brazo_i", 6, 23, 10.6, -1), herida("pierna_d", -1.95, 11.8, 11, -1), herida("pierna_i", 1.95, 11.8, 11, -1), herida("cabeza", 0, 24, 6.8, 1, 5), herida_torso()]})
+        herida("brazo_d", -6, 23, 10.6, -1), herida("brazo_i", 6, 23, 10.6, -1), herida("pierna_d", -1.95, 11.8, 11, -1), herida("pierna_i", 1.95, 11.8, 11, -1), herida("cabeza", 0, 24, 6.8, 1, 5), herida_torso(), herida_vertical(), herida_diagonal()]})
+
+    todo = json.loads((RP / "models/entity/regeneracion.geo.json").read_text()); todo["minecraft:geometry"] += CORTADAS; esc(RP / "models/entity/regeneracion.geo.json", todo)
 
     # Animaciones: cada parte del jugador se encoge a cero y luego rebrota
     anim = {}
@@ -169,8 +257,18 @@ def generar():
     anim["animation.regeneracion.torso.falta"] = {"loop": True, "animation_length": 1.0, "bones": {h: {"scale": 0.0} for h in ARR}}
     def brota(t0, *ks): return {"scale": {"0.0": [0, 0, 0], f"{t0:.2f}": [0, 0, 0], **{f"{t0 + a_:.2f}": q for a_, q in ks}, "2.2": [1, 1, 1]}}
     lento = ((.06, [.95, .2, .95]), (.16, [1.04, .55, 1.04]), (.24, [1, .52, 1]), (.38, [1.06, 1.07, 1.06]), (.5, [1, 1, 1]))
-    anim["animation.regeneracion.torso.crece"] = {"animation_length": 2.2, "bones": {"body": brota(1.0, *lento), "rightArm": brota(1.4, *lento), "leftArm": brota(1.46, *lento), "head": brota(1.58, *lento)}}
-    for x_ in ("brazo_d", "brazo_i", "cabeza"): anim[f"animation.regeneracion.{x_}.listo"] = {"animation_length": 0.05, "bones": {"root": {"position": [0, 0, 0]}}}
+    def cuerpo(t0):  # el torso crece desde la cintura: su pivote está en el cuello, así que se compensa con la posición
+        b_ = brota(t0, *lento); b_["position"] = {k_: [0, round(-12 * (1 - q[1]), 3), 0] for k_, q in b_["scale"].items()}; return b_
+    anim["animation.regeneracion.torso.crece"] = {"animation_length": 2.2, "bones": {"body": cuerpo(1.0), "rightArm": brota(1.4, *lento), "leftArm": brota(1.46, *lento), "head": brota(1.58, *lento)}}
+    for c_ in ("falta", "crece"): anim[f"animation.regeneracion.diagonal.{c_}"] = anim[f"animation.regeneracion.torso.{c_}"]
+    # Vertical: el cuerpo se angosta a la mitad izquierda (conserva tu skin) y el lado derecho desaparece
+    ES, PO = [.5, 1, 1], [2, 0, 0]
+    anim["animation.regeneracion.vertical.falta"] = {"loop": True, "animation_length": 1.0, "bones": {"root": {"scale": ES, "position": PO}, "rightArm": {"scale": 0.0}, "rightLeg": {"scale": 0.0}, "leftArm": {"scale": [2, 1, 1]}, "leftLeg": {"scale": [2, 1, 1]}}}
+    marcas = ((0, .5), (1.0, .5), (1.12, .72), (1.2, .7), (1.34, .94), (1.42, .92), (1.55, 1.04), (1.65, 1), (2.2, 1))
+    anim["animation.regeneracion.vertical.crece"] = {"animation_length": 2.2, "bones": {
+        "root": {"scale": {f"{a_:.2f}": [q, 1, 1] for a_, q in marcas}, "position": {f"{a_:.2f}": [round(4 * (1 - q), 3), 0, 0] for a_, q in marcas}},
+        **{h: {"scale": {f"{a_:.2f}": [round(1 / q, 3), 1, 1] for a_, q in marcas}} for h in ("leftArm", "leftLeg")}, "rightArm": brota(1.5, *lento), "rightLeg": brota(1.42, *lento)}}
+    for x_ in ("brazo_d", "brazo_i", "cabeza", "pierna_d", "pierna_i"): anim[f"animation.regeneracion.{x_}.listo"] = {"animation_length": 0.05, "bones": {"root": {"position": [0, 0, 0]}}}
     paso = lambda t0, d: f"math.clamp((variable.t - {t0}) / {d}, 0.0, 1.0)"
     anim["animation.regeneracion.herida"] = {"loop": True, "bones": {
         "munon": {"scale": f"(1.0 + math.sin(query.life_time * 420.0) * 0.03) * (1.0 - {paso(.75, .2)})"},
@@ -178,25 +276,33 @@ def generar():
         "musculo": {"scale": [f"{paso(.22, .3)} * (variable.t < 1.12) * (0.92 + math.sin(variable.t * 1500.0) * 0.05)", paso(.22, .42), f"{paso(.22, .3)} * (variable.t < 1.12) * (0.92 + math.cos(variable.t * 1500.0) * 0.05)"],
                     "rotation": [0, f"(1.0 - {paso(.22, .45)}) * 70.0", 0]}}}
     anim["animation.regeneracion.parte"] = {"loop": True, "bones": {"parte": {"rotation": [0, "query.is_on_ground ? 0.0 : query.life_time * (query.property('regeneracion:tipo') == 4 ? 70.0 : 500.0)", "query.is_on_ground ? 0.0 : query.life_time * (query.property('regeneracion:tipo') == 4 ? 0.0 : 760.0)"]}}}
+    for x_ in ("steve", "piel", "tinte"): anim["animation.regeneracion.herida"]["bones"][x_] = {"scale": "variable.t < 0.84"}  # la piel nueva ya la cubre
+    vis = f"math.min(1.0, {paso(0, .06)}) * (variable.t < 1.0)"
+    anim["animation.regeneracion.herida_vertical"] = {"loop": True, "bones": {
+        "munon": {"scale": [f"(1.0 + math.sin(query.life_time * 420.0) * 0.06) * (variable.t < 0.72)", "variable.t < 0.72", "variable.t < 0.72"]},
+        "hueso": {"scale": [f"{paso(0, .3)} * (1.0 + math.sin({paso(0, .42)} * 180.0) * 0.12) * (variable.t < 1.0)", vis, vis]},
+        "musculo": {"scale": [f"{paso(.22, .42)} * (variable.t < 1.12)", f"{paso(.22, .3)} * (variable.t < 1.12) * (0.96 + math.sin(variable.t * 1500.0) * 0.02)", f"{paso(.22, .3)} * (variable.t < 1.12) * 0.95"]}}}
     esc(RP / "animations/regeneracion.animation.json", {"format_version": "1.8.0", "animations": anim})
-    formas = {"arrays": {"geometries": {"Array.formas": [f"Geometry.{x}" for x in ("brazo", "pierna", "cabeza", "trozo", "mitad")]}}, "geometry": f"Array.formas[query.property('{NS}tipo')]", "materials": [{"*": "Material.default"}]}
-    def capa(hueso, n=0):
-        c = json.loads(json.dumps(formas)); c["part_visibility"] = [{"*": False}, {("rasgos" if hueso == "rasgos" else hueso): True if hueso == "fijo" else f"{'' if hueso == 'steve' else '!'}query.property('{NS}steve')"}]; c["textures"] = ["Texture.steve" if hueso == "steve" else "Texture.default"]
+    formas = {"arrays": {"geometries": {"Array.formas": [f"Geometry.{x}" for x in ("brazo", "pierna", "cabeza", "trozo", "mitad", "vertical", "diagonal")]}}, "geometry": f"Array.formas[query.property('{NS}tipo')]", "materials": [{"*": "Material.default"}]}
+    def capa(hueso, n=0, herida_=False):
+        c = json.loads(json.dumps(formas))
+        if herida_: c["arrays"]["geometries"] = {"Array.formas": [f"Geometry.{x}" for x in HER]}; c["geometry"] = f"Array.formas[query.property('{NS}parte')]"; c["part_visibility"] = [{"*": False}, {("rasgos" if hueso == "rasgos" else hueso): True if hueso == "fijo" else f"{'' if hueso == 'steve' else '!'}query.property('{NS}steve')"}]; c["textures"] = ["Texture.steve" if hueso == "steve" else "Texture.default"]
         if n:
-            c["arrays"]["textures"] = {"Array.tonos": [f"Texture.{hueso}{i}" for i in range(n)]}
-            c["textures"] = [f"Array.tonos[query.property('{NS}{'piel' if hueso == 'piel' else 'color'}')]"]
+            c["arrays"]["textures"] = {"Array.tonos": [f"Texture.{hueso.rstrip('2')}{i}" for i in range(n)]}
+            c["textures"] = [f"Array.tonos[query.property('{NS}{ {'piel': 'piel', 'tinte': 'color', 'tinte2': 'color2'}[hueso]}')]"]
         return c
     esc(RP / "render_controllers/regeneracion.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
         "controller.render.regeneracion.fijo": capa("fijo"), "controller.render.regeneracion.steve": capa("steve"), "controller.render.regeneracion.rasgos": capa("rasgos"),
-        "controller.render.regeneracion.herida": {"arrays": {"geometries": {"Array.formas": [f"Geometry.{x}" for x in HER]}}, "geometry": f"Array.formas[query.property('{NS}parte')]", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}, "controller.render.regeneracion.piel": capa("piel", 6), "controller.render.regeneracion.tinte": capa("tinte", 16)}})
+        "controller.render.regeneracion.tinte2": capa("tinte2", 16), **{f"controller.render.regeneracion.h_{x}": capa(x, q, True) for x, q in (("steve", 0), ("piel", 6), ("tinte", 16))},
+        "controller.render.regeneracion.herida": {"part_visibility": [{"*": True}, {"steve": False}, {"piel": False}, {"tinte": False}], "arrays": {"geometries": {"Array.formas": [f"Geometry.{x}" for x in HER]}}, "geometry": f"Array.formas[query.property('{NS}parte')]", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}, "controller.render.regeneracion.piel": capa("piel", 6), "controller.render.regeneracion.tinte": capa("tinte", 16)}})
     esc(RP / "entity/parte.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": NS + "parte", "materials": {"default": "entity"},
         "textures": {"default": "textures/entity/regeneracion/fijo", "steve": "textures/entity/steve", **{f"piel{i}": f"textures/entity/regeneracion/piel{i}" for i in range(6)}, **{f"tinte{i}": f"textures/entity/regeneracion/tinte{i}" for i in range(16)}},
-        "geometry": {x: f"geometry.regeneracion.{x}" for x in ("brazo", "pierna", "cabeza", "trozo", "mitad")}, "animations": {"girar": "animation.regeneracion.parte"}, "scripts": {"animate": ["girar"]},
-        "render_controllers": [f"controller.render.regeneracion.{x}" for x in ("piel", "tinte", "steve", "rasgos", "fijo")]}}})
+        "geometry": {x: f"geometry.regeneracion.{x}" for x in ("brazo", "pierna", "cabeza", "trozo", "mitad", "vertical", "diagonal")}, "animations": {"girar": "animation.regeneracion.parte"}, "scripts": {"animate": ["girar"]},
+        "render_controllers": [f"controller.render.regeneracion.{x}" for x in ("piel", "tinte", "tinte2", "steve", "rasgos", "fijo")]}}})
     esc(RP / "entity/herida.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": NS + "herida", "materials": {"default": "entity"},
-        "textures": {"default": "textures/entity/regeneracion/fijo"}, "geometry": {x: f"geometry.regeneracion.herida_{x}" for x in HER}, "animations": {"mover": "animation.regeneracion.herida"},
-        "scripts": {"scale": "0.9375", "animate": ["mover"], "initialize": ["variable.t = 0.0;"], "pre_animation": [f"variable.t = query.property('{NS}crece') ? variable.t + query.delta_time * (query.property('{NS}parte') == 5 ? 0.6 : 1.0) : 0.0;"]},
-        "render_controllers": ["controller.render.regeneracion.herida"]}}})
+        "textures": {"default": "textures/entity/regeneracion/fijo", "steve": "textures/entity/steve", **{f"piel{i}": f"textures/entity/regeneracion/piel{i}" for i in range(6)}, **{f"tinte{i}": f"textures/entity/regeneracion/tinte{i}" for i in range(16)}}, "geometry": {x: f"geometry.regeneracion.herida_{x}" for x in HER}, "animations": {"mover": "animation.regeneracion.herida", "mover_v": "animation.regeneracion.herida_vertical"},
+        "scripts": {"scale": "0.9375", "animate": [{"mover": f"query.property('{NS}parte') != 6"}, {"mover_v": f"query.property('{NS}parte') == 6"}], "initialize": ["variable.t = 0.0;"], "pre_animation": [f"variable.t = query.property('{NS}crece') ? variable.t + query.delta_time * (query.property('{NS}parte') >= 5 ? 0.6 : 1.0) : 0.0;"]},
+        "render_controllers": ["controller.render.regeneracion.herida"] + [f"controller.render.regeneracion.h_{x}" for x in ("steve", "piel", "tinte")]}}})
 
     # Partículas
     def part(n, comp, color, mat="particles_alpha"):
@@ -214,6 +320,10 @@ def generar():
     salpica("brote", 9, "math.random(0.05, 0.09)", .8, "math.random(0.5, 1.4)", 24, [1.0, .55, .5, 1])
     salpica("vapor", 2, "math.random(0.1, 0.22)", 1.6, "math.random(0.3, 0.9)", 16, [1, .95, .93, .55], "math.random(0.4, 0.8)")
     salpica("tajo", 5, "math.random(0.04, 0.1)", -9, "math.random(3.0, 6.0)", 0, ["math.random(0.55, 0.8)", .03, .05, 1])
+    part("charco", {"minecraft:emitter_rate_instant": {"num_particles": 9}, "minecraft:emitter_shape_disc": {"radius": .5, "plane_normal": "y", "direction": "outwards"},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(12.0, 16.0)"}, "minecraft:particle_initial_speed": 0,
+        "minecraft:particle_appearance_billboard": {"size": ["(0.2 + variable.particle_random_1 * 0.35) * math.min(1.0, 0.25 + variable.particle_age * 0.5)"] * 2, "facing_camera_mode": "emitter_transform_xz", "uv": uv(8)}},
+        [.36, .015, .03, "variable.particle_age > variable.particle_lifetime - 2.0 ? (variable.particle_lifetime - variable.particle_age) / 2.0 : 1.0"], "particles_blend")
     part("mancha", {"minecraft:emitter_rate_instant": {"num_particles": 3}, "minecraft:emitter_shape_disc": {"radius": .55, "plane_normal": "y", "direction": "outwards"},
         "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(7.0, 11.0)"}, "minecraft:particle_initial_speed": 0,
         "minecraft:particle_appearance_billboard": {"size": ["0.14 + variable.particle_random_1 * 0.24"] * 2, "facing_camera_mode": "emitter_transform_xz", "uv": uv(8)}},
@@ -238,6 +348,10 @@ def generar():
     t[32:64, 64:96] = np.array((196, 104, 88)) + rng.normal(0, 12, (32, 32, 1)) + (np.sin(xx[:32, :32] * .9) * np.sin(yy[:32, :32] * .8) * 16)[..., None]
     brillo = np.exp(-((yy[:32, :32] - 10) / 5.) ** 2)[..., None]; t[32:64, 96:] = np.array((176, 84, 92)) * (1 - brillo * .6) + np.array((250, 178, 176)) * brillo * .6 + rng.normal(0, 5, (32, 32, 1)); t[32:64, 96:][np.abs(xx[:32, :32] % 11 - 5) < 1] *= .72
     t[64:, :64] = np.array((58, 54, 56)) + rng.normal(0, 6, (64, 64, 1)); t[:32, 96:] = (34, 30, 34)
+    a32, b32 = xx[:32, :32], yy[:32, :32]; pl = np.sin(a32 * .7 + np.sin(b32 * .55) * 2.4) + np.sin(b32 * .6 + np.sin(a32 * .5) * 2)
+    t[64:96, 32:64] = np.where((np.abs(pl) < .42)[..., None], np.array((150, 74, 84)), np.array((226, 158, 156))) + rng.normal(0, 5, (32, 32, 1))
+    t[96:, :32] = np.array((168, 74, 82)) + rng.normal(0, 15, (32, 32, 1)); t[96:, :32][(np.abs(a32 - 15 - np.sin(b32 * .4) * 3) < 1) | (np.abs((a32 + b32) % 13 - 6) < .6)] = (112, 34, 50)
+    t[96:, 32:64] = np.array((112, 22, 26)) + rng.normal(0, 6, (32, 32, 1)) + (np.exp(-((a32 - 9) ** 2 + (b32 - 9) ** 2) / 26.) * 120)[..., None]; t[96:, 32:64][np.abs(a32 - 20 - np.sin(b32 * .35) * 4) < 1] = (58, 8, 22)
     Image.fromarray(np.clip(t, 0, 255).astype(np.uint8)).save(ENT / "fijo.png")
     p = Image.new("RGBA", (32, 8)); d = ImageDraw.Draw(p); W = (255,) * 3 + (255,)
     d.rectangle([1, 1, 6, 6], fill=W); d.polygon([(9, 3), (11, 1), (14, 1), (15, 4), (13, 7), (10, 6)], fill=W); d.ellipse([16, 1, 22, 7], fill=W); d.line([(24, 6), (27, 2), (31, 4)], fill=W)

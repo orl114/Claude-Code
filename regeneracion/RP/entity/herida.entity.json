@@ -7,7 +7,30 @@
         "default": "entity"
       },
       "textures": {
-        "default": "textures/entity/regeneracion/fijo"
+        "default": "textures/entity/regeneracion/fijo",
+        "steve": "textures/entity/steve",
+        "piel0": "textures/entity/regeneracion/piel0",
+        "piel1": "textures/entity/regeneracion/piel1",
+        "piel2": "textures/entity/regeneracion/piel2",
+        "piel3": "textures/entity/regeneracion/piel3",
+        "piel4": "textures/entity/regeneracion/piel4",
+        "piel5": "textures/entity/regeneracion/piel5",
+        "tinte0": "textures/entity/regeneracion/tinte0",
+        "tinte1": "textures/entity/regeneracion/tinte1",
+        "tinte2": "textures/entity/regeneracion/tinte2",
+        "tinte3": "textures/entity/regeneracion/tinte3",
+        "tinte4": "textures/entity/regeneracion/tinte4",
+        "tinte5": "textures/entity/regeneracion/tinte5",
+        "tinte6": "textures/entity/regeneracion/tinte6",
+        "tinte7": "textures/entity/regeneracion/tinte7",
+        "tinte8": "textures/entity/regeneracion/tinte8",
+        "tinte9": "textures/entity/regeneracion/tinte9",
+        "tinte10": "textures/entity/regeneracion/tinte10",
+        "tinte11": "textures/entity/regeneracion/tinte11",
+        "tinte12": "textures/entity/regeneracion/tinte12",
+        "tinte13": "textures/entity/regeneracion/tinte13",
+        "tinte14": "textures/entity/regeneracion/tinte14",
+        "tinte15": "textures/entity/regeneracion/tinte15"
       },
       "geometry": {
         "brazo_d": "geometry.regeneracion.herida_brazo_d",
@@ -15,25 +38,36 @@
         "pierna_d": "geometry.regeneracion.herida_pierna_d",
         "pierna_i": "geometry.regeneracion.herida_pierna_i",
         "cabeza": "geometry.regeneracion.herida_cabeza",
-        "torso": "geometry.regeneracion.herida_torso"
+        "torso": "geometry.regeneracion.herida_torso",
+        "vertical": "geometry.regeneracion.herida_vertical",
+        "diagonal": "geometry.regeneracion.herida_diagonal"
       },
       "animations": {
-        "mover": "animation.regeneracion.herida"
+        "mover": "animation.regeneracion.herida",
+        "mover_v": "animation.regeneracion.herida_vertical"
       },
       "scripts": {
         "scale": "0.9375",
         "animate": [
-          "mover"
+          {
+            "mover": "query.property('regeneracion:parte') != 6"
+          },
+          {
+            "mover_v": "query.property('regeneracion:parte') == 6"
+          }
         ],
         "initialize": [
           "variable.t = 0.0;"
         ],
         "pre_animation": [
-          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time * (query.property('regeneracion:parte') == 5 ? 0.6 : 1.0) : 0.0;"
+          "variable.t = query.property('regeneracion:crece') ? variable.t + query.delta_time * (query.property('regeneracion:parte') >= 5 ? 0.6 : 1.0) : 0.0;"
         ]
       },
       "render_controllers": [
-        "controller.render.regeneracion.herida"
+        "controller.render.regeneracion.herida",
+        "controller.render.regeneracion.h_steve",
+        "controller.render.regeneracion.h_piel",
+        "controller.render.regeneracion.h_tinte"
       ]
     }
   }

@@ -10,9 +10,41 @@
           "type": "int",
           "range": [
             0,
-            5
+            7
           ],
           "default": 0,
+          "client_sync": true
+        },
+        "regeneracion:steve": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "regeneracion:piel": {
+          "type": "int",
+          "range": [
+            0,
+            5
+          ],
+          "default": 3,
+          "client_sync": true
+        },
+        "regeneracion:color": {
+          "type": "int",
+          "range": [
+            0,
+            15
+          ],
+          "default": 1,
+          "client_sync": true
+        },
+        "regeneracion:color2": {
+          "type": "int",
+          "range": [
+            0,
+            15
+          ],
+          "default": 2,
           "client_sync": true
         },
         "regeneracion:crece": {
