@@ -40,7 +40,8 @@
         "cabeza": "geometry.regeneracion.herida_cabeza",
         "torso": "geometry.regeneracion.herida_torso",
         "vertical": "geometry.regeneracion.herida_vertical",
-        "diagonal": "geometry.regeneracion.herida_diagonal"
+        "diagonal": "geometry.regeneracion.herida_diagonal",
+        "vientre": "geometry.regeneracion.herida_vientre"
       },
       "animations": {
         "mover": "animation.regeneracion.herida",

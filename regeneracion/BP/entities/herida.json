@@ -10,7 +10,7 @@
           "type": "int",
           "range": [
             0,
-            7
+            8
           ],
           "default": 0,
           "client_sync": true
@@ -45,6 +45,15 @@
             15
           ],
           "default": 2,
+          "client_sync": true
+        },
+        "regeneracion:vaiven": {
+          "type": "float",
+          "range": [
+            0.0,
+            1.0
+          ],
+          "default": 0.0,
           "client_sync": true
         },
         "regeneracion:crece": {

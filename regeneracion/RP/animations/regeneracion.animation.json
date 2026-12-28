@@ -1393,6 +1393,138 @@
             0
           ]
         },
+        "cuelga0_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 95.0 + 0)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 520.0 + 0) * 9.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 0) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga0_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 95.0 + 45)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 520.0 + 45) * 12.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 45) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga0_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 95.0 + 90)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 520.0 + 90) * 15.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 90) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga0_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 95.0 + 135)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 520.0 + 135) * 18.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 135) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 112.0 + 70)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 580.0 + 70) * 9.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 70) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga1_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 112.0 + 115)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 580.0 + 115) * 12.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 115) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 112.0 + 160)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 580.0 + 160) * 15.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 160) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 112.0 + 205)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 580.0 + 205) * 18.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 205) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 129.0 + 140)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 640.0 + 140) * 9.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 140) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga2_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 129.0 + 185)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 640.0 + 185) * 12.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 185) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 129.0 + 230)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 640.0 + 230) * 15.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 230) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 129.0 + 275)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 640.0 + 275) * 18.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 275) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 146.0 + 210)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 700.0 + 210) * 9.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 210) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga3_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 146.0 + 255)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 700.0 + 255) * 12.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 255) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 146.0 + 300)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 700.0 + 300) * 15.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 300) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 146.0 + 345)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 700.0 + 345) * 18.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 345) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
         "steve": {
           "scale": "variable.t < 0.84"
         },
@@ -1412,6 +1544,45 @@
             0,
             "query.is_on_ground ? 0.0 : query.life_time * (query.property('regeneracion:tipo') == 4 ? 70.0 : 500.0)",
             "query.is_on_ground ? 0.0 : query.life_time * (query.property('regeneracion:tipo') == 4 ? 0.0 : 760.0)"
+          ]
+        },
+        "fijo": {
+          "scale": "query.property('regeneracion:tipo') == 7 ? 1.0 + math.max(0.0, math.sin(query.life_time * 480.0)) * 0.16 * math.clamp(1.0 - query.life_time / 12.0, 0.0, 1.0) : 1.0"
+        }
+      }
+    },
+    "animation.regeneracion.vientre.falta": {
+      "animation_length": 0.05,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.regeneracion.vientre.crece": {
+      "animation_length": 0.05,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.regeneracion.vientre.listo": {
+      "animation_length": 0.05,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            0,
+            0
           ]
         }
       }
@@ -1438,6 +1609,138 @@
             "math.clamp((variable.t - 0.22) / 0.42, 0.0, 1.0) * (variable.t < 1.12)",
             "math.clamp((variable.t - 0.22) / 0.3, 0.0, 1.0) * (variable.t < 1.12) * (0.96 + math.sin(variable.t * 1500.0) * 0.02)",
             "math.clamp((variable.t - 0.22) / 0.3, 0.0, 1.0) * (variable.t < 1.12) * 0.95"
+          ]
+        },
+        "cuelga0_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 95.0 + 0)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 520.0 + 0) * 9.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 0) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga0_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 95.0 + 45)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 520.0 + 45) * 12.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 45) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga0_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 95.0 + 90)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 520.0 + 90) * 15.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 90) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga0_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 95.0 + 135)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 520.0 + 135) * 18.0)",
+            0,
+            "math.sin(query.life_time * 120.0 + 135) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 112.0 + 70)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 580.0 + 70) * 9.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 70) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga1_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 112.0 + 115)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 580.0 + 115) * 12.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 115) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 112.0 + 160)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 580.0 + 160) * 15.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 160) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga1_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 112.0 + 205)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 580.0 + 205) * 18.0)",
+            0,
+            "math.sin(query.life_time * 143.0 + 205) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 129.0 + 140)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 640.0 + 140) * 9.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 140) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga2_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 129.0 + 185)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 640.0 + 185) * 12.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 185) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 129.0 + 230)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 640.0 + 230) * 15.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 230) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga2_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 129.0 + 275)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 640.0 + 275) * 18.0)",
+            0,
+            "math.sin(query.life_time * 166.0 + 275) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_0": {
+          "rotation": [
+            "-2 - math.abs(math.sin(query.life_time * 146.0 + 210)) * 3.0 - query.property('regeneracion:vaiven') * (14.0 + math.sin(query.life_time * 700.0 + 210) * 9.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 210) * (3.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ],
+          "scale": [
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.1) / 0.45, 0.0, 1.0)",
+            "1.0 - math.clamp((variable.t - 0.35) / 0.25, 0.0, 1.0)"
+          ]
+        },
+        "cuelga3_1": {
+          "rotation": [
+            "-3 - math.abs(math.sin(query.life_time * 146.0 + 255)) * 5.5 - query.property('regeneracion:vaiven') * (21.0 + math.sin(query.life_time * 700.0 + 255) * 12.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 255) * (5.5 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_2": {
+          "rotation": [
+            "-4 - math.abs(math.sin(query.life_time * 146.0 + 300)) * 8.0 - query.property('regeneracion:vaiven') * (28.0 + math.sin(query.life_time * 700.0 + 300) * 15.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 300) * (8.0 + query.property('regeneracion:vaiven') * 13.0)"
+          ]
+        },
+        "cuelga3_3": {
+          "rotation": [
+            "-5 - math.abs(math.sin(query.life_time * 146.0 + 345)) * 10.5 - query.property('regeneracion:vaiven') * (35.0 + math.sin(query.life_time * 700.0 + 345) * 18.0)",
+            0,
+            "math.sin(query.life_time * 189.0 + 345) * (10.5 + query.property('regeneracion:vaiven') * 13.0)"
           ]
         }
       }

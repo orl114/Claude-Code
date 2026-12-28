@@ -3,7 +3,7 @@ import {
   world, system, Player, ItemStack, ItemLockMode, InputPermissionCategory,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from "@minecraft/server";
-import { REGEN, CRECER, RECONSTRUIR, RECONSTRUIR_TORSO, ARMA_QUE_PARTE, CON_ESPADA, CORTES, CAMARA_AL_PARTIRTE, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
+import { REGEN, CRECER, RECONSTRUIR, RECONSTRUIR_TORSO, ARMA_QUE_PARTE, CON_ESPADA, CORTES, ORGANOS, CAMARA_AL_PARTIRTE, PERDIDA, INMORTAL, COLAPSO, ACELERAR, BRAZAZO, MAX_PARTES, DURAN, SIN_SANGRE } from "./ajustes.js";
 
 const NS = "regeneracion:";
 const PULSO = NS + "pulso";
@@ -14,6 +14,7 @@ const PARTES = {
   pierna_d: { n: 2, tipo: 1, lado: 0.13, alto: 0.75, nombre: "pierna derecha" },
   pierna_i: { n: 3, tipo: 1, lado: -0.13, alto: 0.75, nombre: "pierna izquierda" },
   cabeza: { n: 4, tipo: 2, lado: 0, alto: 1.5, nombre: "cabeza" },
+  vientre: { n: 8, tipo: 11, lado: 0, alto: 1, nombre: "parte del vientre" },
   torso: { n: 5, tipo: 4, lado: 0, alto: 0.78, nombre: "torso" },
   vertical: { n: 6, tipo: 5, lado: 0.05, alto: 1.1, nombre: "mitad derecha" },
   diagonal: { n: 7, tipo: 6, lado: 0, alto: 1.05, nombre: "torso" },
@@ -22,9 +23,10 @@ const PIELES = ["muy_clara", "clara", "media", "morena", "oscura", "muy_oscura"]
 const COLORES = ["blanco", "gris_claro", "gris", "negro", "cafe", "rojo", "naranja", "amarillo", "lima", "verde", "cian", "celeste", "azul", "morado", "magenta", "rosa"];
 /** Colores de las partes que caen; cada jugador puede cambiar los suyos. */
 const ASPECTO = { piel: 3, camisa: 1, pantalon: 2, pelo: 3 };
-const SUELTAS = ["brazo_d", "brazo_i", "pierna_d", "pierna_i", "cabeza"];
+const SUELTAS = ["brazo_d", "brazo_i", "pierna_d", "pierna_i", "cabeza", "vientre"];
+const TIPO_ORGANO = { corazon: 7, cerebro: 8, pulmon: 9, higado: 10, intestino: 11 };
 /** Cortes que parten el cuerpo y las partes sueltas que se van con cada uno. */
-const MITADES = { torso: ["brazo_d", "brazo_i", "cabeza"], diagonal: ["brazo_d", "brazo_i", "cabeza"], vertical: SUELTAS };
+const MITADES = { torso: ["brazo_d", "brazo_i", "cabeza", "vientre"], diagonal: ["brazo_d", "brazo_i", "cabeza", "vientre"], vertical: SUELTAS };
 const partido = (e) => Object.keys(MITADES).find((x) => e.perdidas.has(x));
 const EXPLOSION = new Set(["entityExplosion", "blockExplosion"]);
 const SIN_REMEDIO = new Set(["void", "none", "selfDestruct", "override"]); // el vacío y /kill siempre matan
@@ -111,6 +113,17 @@ function arrancar(p, parte, volar = true) {
   return true;
 }
 
+/** Lanza órganos desde un punto; cada uno deja su rastro de sangre. */
+function lanzarOrganos(dim, pos, lista, hacia = { x: 0, z: 0 }) {
+  if (!gore) return;
+  for (const o of lista) {
+    const g = Math.random() * Math.PI * 2, f = 0.15 + Math.random() * 0.3;
+    soltarParte(dim, mas(pos, Math.cos(g) * 0.2, 0.2 + Math.random() * 0.3, Math.sin(g) * 0.2), TIPO_ORGANO[o], {
+      x: Math.cos(g) * f + hacia.x * 0.2, y: 0.3 + Math.random() * 0.3, z: Math.sin(g) * f + hacia.z * 0.2,
+    });
+  }
+}
+
 /** Parte el cuerpo: por la cintura (torso), de arriba abajo (vertical) o del hombro a la cadera (diagonal). */
 function partir(p, empuje, tipo) {
   const e = estado(p);
@@ -131,7 +144,7 @@ function partir(p, empuje, tipo) {
   const va = tipo === "vertical" ? { x: -Math.cos(g), z: -Math.sin(g) } : empuje;
   const cae = soltarParte(dim, mas(pos, va.x * 0.3, 0.2, va.z * 0.3), PARTES[tipo].tipo, { x: va.x * 0.3, y: 0.26, z: va.z * 0.3 }, tinte(p, PARTES[tipo].tipo));
   intentar(() => cae?.setRotation({ x: 0, y: e.cuerpo }));
-  if (gore) for (let i = 0; i < 6; i++) soltarParte(dim, pos, 3, { x: (Math.random() - 0.5) * 0.7, y: 0.2 + Math.random() * 0.3, z: (Math.random() - 0.5) * 0.7 });
+  if (gore) for (let i = 0; i < 4; i++) soltarParte(dim, pos, 3, { x: (Math.random() - 0.5) * 0.7, y: 0.2 + Math.random() * 0.3, z: (Math.random() - 0.5) * 0.7 });
   for (let i = 0; i < 4; i++) { sangrar(dim, mas(pos, 0, i * 0.15, 0), 5); manchar(dim, mas(pos, (Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4)); }
   if (gore) {
     // El tajo se dibuja en la dirección del corte
@@ -142,6 +155,7 @@ function partir(p, empuje, tipo) {
     const b = intentar(() => dim.getBlockFromRay(mas(p.location, 0, 0.3, 0), { x: 0, y: -1, z: 0 }, { maxDistance: 4 }));
     if (b) particula(dim, "charco", { x: p.location.x, y: b.block.location.y + 1.01, z: p.location.z });
   }
+  lanzarOrganos(dim, pos, ORGANOS[tipo] ?? [], va);
   sonido(dim, "regeneracion.partir", pos);
   if (CAMARA_AL_PARTIRTE) { intentar(() => p.camera.setCamera("minecraft:third_person")); e.camara = ahora + CRECER[tipo] + RECONSTRUIR_TORSO + 6; }
   return true;
@@ -158,6 +172,7 @@ function girarCuerpo(p, e) {
 }
 function moverHeridas(p, e) {
   const v = girarCuerpo(p, e);
+  const rapidez = Math.round(Math.min(1, Math.hypot(v.x, v.z) * 4 + Math.abs(v.y) * 0.8) * 10) / 10;
   const pos = mas(p.location, v.x * 1.5, v.y - (p.isSneaking ? 0.15 : 0), v.z * 1.5);
   for (const [parte, d] of e.perdidas) {
     if (!gore) { quitarHerida(d); continue; }
@@ -166,6 +181,8 @@ function moverHeridas(p, e) {
       d.herida = intentar(() => p.dimension.spawnEntity(NS + "herida", pos));
       intentar(() => { d.herida.setProperty(NS + "parte", PARTES[parte].n); pintar(d.herida, tinte(p, PARTES[parte].tipo)); if (d.crece) d.herida.setProperty(NS + "crece", true); });
     }
+    // Lo que cuelga se balancea según la velocidad
+    if (d.vaiven !== rapidez && ahora % 3 === 0) { d.vaiven = rapidez; intentar(() => d.herida.setProperty(NS + "vaiven", rapidez)); }
     intentar(() => d.herida?.teleport(pos, { rotation: { x: 0, y: e.cuerpo } }));
   }
 }
@@ -268,7 +285,10 @@ world.beforeEvents.entityHurt.subscribe((ev) => {
     if (!p.isValid) return;
     estado(p).herido = ahora;
     if (empuje) { partirYCaer(p, empuje); return; }
-    if (EXPLOSION.has(cause)) arrancarAlAzar(p, damage >= PERDIDA.explosionFuerte || mortal ? 2 : 1);
+    if (EXPLOSION.has(cause)) {
+      arrancarAlAzar(p, damage >= PERDIDA.explosionFuerte || mortal ? 2 : 1);
+      if (mortal || Math.random() < PERDIDA.organo) lanzarOrganos(p.dimension, mas(p.location, 0, 1, 0), [azar(Object.keys(TIPO_ORGANO))]);
+    }
     else if (cause === "fall" && damage >= PERDIDA.caida) arrancarAlAzar(p, mortal ? 2 : 1, ["pierna_d", "pierna_i"]);
     else if (mortal || (["entityAttack", "projectile", "maceSmash", "ramAttack"].includes(cause) && damage >= PERDIDA.golpeFuerte && Math.random() < PERDIDA.probabilidadGolpe)) arrancarAlAzar(p, 1);
     if (mortal) colapsar(p);
@@ -437,10 +457,10 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
     revisarItem(p);
     p.sendMessage("Regeneración desactivada.");
   }));
-  reg.registerEnum(NS + "parte", [...Object.keys(PARTES), "azar"]);
+  reg.registerEnum(NS + "parte", [...Object.keys(PARTES), "organos", "azar"]);
   reg.registerCommand({
     ...base, name: NS + "arrancar", description: "Pierde una parte, para probar", mandatoryParameters: [{ name: NS + "parte", type: CustomCommandParamType.Enum }],
-  }, (o, x) => jugador(o, (p) => { if (activo(p)) { if (x === "azar") arrancarAlAzar(p, 1); else if (x in MITADES) partirYCaer(p, desde(p, undefined), x); else arrancar(p, x); } else p.sendMessage("Primero usa /regeneracion:poder"); }));
+  }, (o, x) => jugador(o, (p) => { if (activo(p)) { if (x === "azar") arrancarAlAzar(p, 1); else if (x === "organos") { arrancar(p, "vientre"); lanzarOrganos(p.dimension, mas(p.location, 0, 1, 0), Object.keys(TIPO_ORGANO)); } else if (x in MITADES) partirYCaer(p, desde(p, undefined), x); else arrancar(p, x); } else p.sendMessage("Primero usa /regeneracion:poder"); }));
   reg.registerEnum(NS + "piel", PIELES);
   for (const x of ["camisa", "pantalon", "pelo"]) reg.registerEnum(NS + x, COLORES);
   reg.registerCommand({

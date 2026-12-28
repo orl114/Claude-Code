@@ -39,7 +39,12 @@
         "trozo": "geometry.regeneracion.trozo",
         "mitad": "geometry.regeneracion.mitad",
         "vertical": "geometry.regeneracion.vertical",
-        "diagonal": "geometry.regeneracion.diagonal"
+        "diagonal": "geometry.regeneracion.diagonal",
+        "corazon": "geometry.regeneracion.corazon",
+        "cerebro": "geometry.regeneracion.cerebro",
+        "pulmon": "geometry.regeneracion.pulmon",
+        "higado": "geometry.regeneracion.higado",
+        "intestino": "geometry.regeneracion.intestino"
       },
       "animations": {
         "girar": "animation.regeneracion.parte"

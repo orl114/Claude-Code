@@ -11,7 +11,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         }
       },
@@ -32,7 +37,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         }
       },
@@ -53,7 +63,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         }
       },
@@ -74,7 +89,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         },
         "textures": {
@@ -119,7 +139,8 @@
             "Geometry.cabeza",
             "Geometry.torso",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.vientre"
           ]
         }
       },
@@ -152,7 +173,8 @@
             "Geometry.cabeza",
             "Geometry.torso",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.vientre"
           ]
         },
         "textures": {
@@ -195,7 +217,8 @@
             "Geometry.cabeza",
             "Geometry.torso",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.vientre"
           ]
         },
         "textures": {
@@ -262,7 +285,8 @@
             "Geometry.cabeza",
             "Geometry.torso",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.vientre"
           ]
         }
       },
@@ -286,7 +310,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         },
         "textures": {
@@ -320,7 +349,12 @@
             "Geometry.trozo",
             "Geometry.mitad",
             "Geometry.vertical",
-            "Geometry.diagonal"
+            "Geometry.diagonal",
+            "Geometry.corazon",
+            "Geometry.cerebro",
+            "Geometry.pulmon",
+            "Geometry.higado",
+            "Geometry.intestino"
           ]
         },
         "textures": {
